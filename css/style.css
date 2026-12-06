@@ -238,5 +238,8 @@ th.cek input,td.cek input{width:17px;height:17px;accent-color:var(--primer);curs
 .eb-item{border:1px solid var(--garis);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--latar)}
 .eb-item-kepala{display:flex;align-items:center;gap:4px}
 .eb-aksi{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-top:8px;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border:1px solid var(--garis);border-radius:14px;box-shadow:0 -4px 14px rgba(0,0,0,.06)}
+/* stok paket */
+.paket.habis,.paket:disabled{opacity:.6;cursor:not-allowed;background:var(--latar)}.paket.habis:hover{border-color:var(--garis)}
+.kotak-stok{border:1px solid var(--garis);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--latar)}
 /* pratinjau beranda saat sudah masuk */
 .lp-pratinjau{background:#FEF3C7;color:#92400E;text-align:center;font-size:13px;padding:8px 12px}.lp-pratinjau a{color:#92400E;font-weight:600;margin:0 4px}
