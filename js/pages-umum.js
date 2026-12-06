@@ -42,6 +42,7 @@
         Form.field('ident', 'Email atau username', { wajib: 1, auto: 'username', ph: 'nama@email.com atau username' }) + Form.field('sandi', 'Sandi', { tipe: 'password', wajib: 1, auto: 'current-password' }) +
         '<div id="galat"></div><button class="btn btn-primer btn-blok" type="submit" style="height:46px">Masuk</button>' +
         '<p class="tengah redup">Belum punya akun? <a href="#/daftar">Daftar sekarang</a></p></form>');
+      try { var pre = sessionStorage.getItem('edu_prefill'); if (pre) { sessionStorage.removeItem('edu_prefill'); Q('input[name=ident]', f).value = pre; Q('input[name=sandi]', f).focus(); } } catch (e) { }
       f.onsubmit = function (e) {
         e.preventDefault(); var v = Form.ambil(f), btn = Q('button[type=submit]', f); Form.galat(f, {}); Q('#galat').innerHTML = '';
         if (!v.ident || !v.sandi) { Form.galat(f, { ident: v.ident ? '' : 'Wajib diisi', sandi: v.sandi ? '' : 'Wajib diisi' }); return; }
@@ -63,12 +64,19 @@
     }
   };
 
+  // Setelah mendaftar siswa TIDAK langsung masuk: tampilkan ringkasan pendaftaran lalu arahkan ke halaman masuk
+  function tampilTerdaftar(d) {
+    Q('.login-kanan').innerHTML = '<div class="login-kartu tengah"><div style="color:var(--ok)">' + ik('ok', 52) + '</div><h1 style="font-size:24px;margin:10px 0 4px">Pendaftaran berhasil</h1><p class="redup" style="margin-top:0">Data Anda sudah terdaftar dan masuk ke dalam sistem.</p>' +
+      '<dl class="ringkas-daftar"><div><dt>Atas nama</dt><dd>' + E(d.nama) + '</dd></div><div><dt>Kelas</dt><dd>' + E(d.kelas) + '</dd></div><div><dt>Sekolah</dt><dd>' + E(d.sekolah) + '</dd></div><div><dt>Masuk dengan</dt><dd class="mono">' + E(d.masuk_dengan) + '</dd></div></dl>' +
+      '<p class="kecil redup">Token ujian dibagikan oleh admin sekolah. Silakan masuk untuk melihat jadwal ujian Anda.</p><button class="btn btn-primer btn-blok" id="ke-masuk" style="height:46px;margin-top:8px">Lanjut ke Halaman Masuk</button></div>';
+    Q('#ke-masuk').onclick = function () { try { sessionStorage.setItem('edu_prefill', d.masuk_dengan); } catch (e) { } location.hash = '#/masuk'; };
+  }
   function daftarSiswa(el, ctx) {
     var f = kartuAuth(el, '<form class="login-kartu" id="fm" novalidate><div><a href="#/daftar" class="kecil">← Pilih jenis akun</a><h1 style="font-size:24px;margin-top:6px">Daftar sebagai siswa</h1><p class="redup" style="margin-top:4px">Gunakan kode sekolah dari admin sekolah Anda.</p></div>' +
       Form.field('kode_sekolah', 'Kode sekolah', { wajib: 1, ph: 'Contoh: SMAN1', pj: 12, nilai: ctx.arg[1] || '' }) + '<div id="info-sekolah" class="kecil redup"></div><div id="kelas-box">' + Form.field('kelas', 'Kelas', { wajib: 1, tipe: 'select', opsi: [['', 'Isi kode sekolah dulu']] }) + '</div>' +
       Form.field('nama', 'Nama lengkap', { wajib: 1, auto: 'name', pj: 80 }) +
       '<div class="form-grid">' + Form.field('email', 'Email (opsional)', { tipe: 'email', auto: 'email', ph: 'nama@email.com' }) + Form.field('username', 'Username (opsional)', { ph: 'andi.pratama', pj: 30, auto: 'username' }) + '</div><div class="bantuan" style="margin-top:-8px">Isi salah satu: email atau username. Keduanya dapat dipakai untuk masuk.</div>' +
-      Form.field('hp', 'WhatsApp (opsional)', { tipe: 'tel', ph: '081234567890' }) +
+      Form.field('hp', 'Nomor WhatsApp', { tipe: 'tel', wajib: 1, auto: 'tel', ph: '081234567890', bantuan: 'Dipakai untuk pemberitahuan token dan nilai.' }) +
       Form.field('sandi', 'Sandi', { tipe: 'password', wajib: 1, auto: 'new-password', bantuan: 'Minimal 8 karakter, ada huruf dan angka.' }) + Form.field('sandi2', 'Ulangi sandi', { tipe: 'password', wajib: 1, auto: 'new-password' }) +
       '<div id="galat"></div><button class="btn btn-primer btn-blok" type="submit" style="height:46px">Daftar</button><p class="tengah redup">Sudah punya akun? <a href="#/masuk">Masuk</a></p></form>', true);
     var kodeEl = Q('input[name=kode_sekolah]', f), valid = false, terakhir = '';
@@ -89,11 +97,12 @@
     kodeEl.oninput = debounce(cekKode, 450); if (kodeEl.value) cekKode(); else kodeEl.focus();
     f.onsubmit = function (e) {
       e.preventDefault(); var v = Form.ambil(f), btn = Q('button[type=submit]', f); Form.galat(f, {}); Q('#galat').innerHTML = '';
+      if (!String(v.hp || '').replace(/\D/g, '')) return Form.galat(f, { hp: 'Nomor WhatsApp wajib diisi' });
       if (v.sandi !== v.sandi2) return Form.galat(f, { sandi2: 'Sandi tidak sama' });
       if (!v.email && !v.username) return Form.galat(f, { email: 'Isi email atau username', username: 'Isi email atau username' });
       if (!v.kelas) return Form.galat(f, { kelas: 'Pilih kelas Anda' });
       UI.tombol(btn, function () {
-        return API.panggil('auth.daftar', { nama: v.nama, email: v.email, username: v.username, hp: v.hp, kelas: v.kelas, kode_sekolah: v.kode_sekolah, sandi: v.sandi }, { tulis: true, sesudah: SESUDAH_AWAL }).then(function (r) { masukkanSesi(r); });
+        return API.panggil('auth.daftar', { nama: v.nama, email: v.email, username: v.username, hp: v.hp, kelas: v.kelas, kode_sekolah: v.kode_sekolah, sandi: v.sandi }, { tulis: true }).then(function (r) { tampilTerdaftar(r.data.terdaftar); });
       }).catch(function (er) { if (er.fields) Form.galat(f, er.fields); Q('#galat').innerHTML = UI.banner('err', E(er.message)); });
     };
   }
@@ -103,12 +112,13 @@
       Form.field('nama_sekolah', 'Nama sekolah / bimbel', { wajib: 1, pj: 100, ph: 'SMP Negeri 1 Contoh' }) + Form.field('alamat', 'Alamat (opsional)', { pj: 200 }) +
       Form.field('nama', 'Nama admin', { wajib: 1, auto: 'name', pj: 80 }) +
       '<div class="form-grid">' + Form.field('email', 'Email', { tipe: 'email', auto: 'email', ph: 'admin@sekolah.sch.id' }) + Form.field('username', 'Username (opsional)', { pj: 30, ph: 'admin.sekolah', auto: 'username' }) + '</div><div class="bantuan" style="margin-top:-8px">Isi salah satu: email atau username.</div>' +
-      Form.field('hp', 'WhatsApp (opsional)', { tipe: 'tel', ph: '081234567890' }) +
+      Form.field('hp', 'Nomor WhatsApp', { tipe: 'tel', wajib: 1, auto: 'tel', ph: '081234567890', bantuan: 'Dipakai untuk pemberitahuan token dan nilai.' }) +
       '<div style="position:absolute;left:-9999px;top:-9999px" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>' +
       Form.field('sandi', 'Sandi', { tipe: 'password', wajib: 1, auto: 'new-password', bantuan: 'Minimal 8 karakter, ada huruf dan angka.' }) + Form.field('sandi2', 'Ulangi sandi', { tipe: 'password', wajib: 1, auto: 'new-password' }) +
       '<div id="galat"></div><button class="btn btn-primer btn-blok" type="submit" style="height:46px">Daftarkan Sekolah</button><p class="tengah redup">Sudah punya akun? <a href="#/masuk">Masuk</a></p></form>');
     f.onsubmit = function (e) {
       e.preventDefault(); var v = Form.ambil(f), btn = Q('button[type=submit]', f); Form.galat(f, {}); Q('#galat').innerHTML = '';
+      if (!String(v.hp || '').replace(/\D/g, '')) return Form.galat(f, { hp: 'Nomor WhatsApp wajib diisi' });
       if (v.sandi !== v.sandi2) return Form.galat(f, { sandi2: 'Sandi tidak sama' });
       if (!v.email && !v.username) return Form.galat(f, { email: 'Isi email atau username', username: 'Isi email atau username' });
       UI.tombol(btn, function () {
@@ -149,7 +159,7 @@
         h += bagian('lp-testi', adaTesti, (K.testimoni.judul ? '<h2>' + E(K.testimoni.judul) + '</h2>' : '') + '<div class="lp-grid">' + data.testimoni.map(function (t) { return '<figure class="lp-kartu lp-testi"><blockquote>“' + E(t.isi) + '”</blockquote><figcaption><span class="avatar">' + E(Fmt.inisial(t.nama)) + '</span><span><b>' + E(t.nama) + '</b><span class="kecil redup">' + E([t.jabatan, t.sekolah].filter(Boolean).join(' • ')) + '</span></span></figcaption></figure>'; }).join('') + '</div>');
         h += bagian('lp-faq', T.faq && K.faq.item.length, (K.faq.judul ? '<h2>' + E(K.faq.judul) + '</h2>' : '') + '<div class="lp-faq">' + K.faq.item.map(function (x) { return '<details><summary>' + E(x.t) + '</summary><p>' + E(x.j) + '</p></details>'; }).join('') + '</div>');
         if (T.cta) h += '<section class="lp-cta">' + (K.cta.judul ? '<h2>' + E(K.cta.judul) + '</h2>' : '') + (K.cta.teks ? '<p>' + E(K.cta.teks) + '</p>' : '') + '<div class="baris" style="justify-content:center;gap:10px;flex-wrap:wrap">' + (K.cta.tombol1 ? '<a class="btn btn-putih btn-besar" href="#/daftar/sekolah">' + E(K.cta.tombol1) + '</a>' : '') + (K.cta.tombol2 ? '<a class="btn btn-garis-putih btn-besar" href="#/masuk">' + E(K.cta.tombol2) + '</a>' : '') + '</div></section>';
-        h += '<footer class="lp-kaki"><span>© ' + new Date().getFullYear() + ' ' + E(nm) + (K.footer.teks ? ' — ' + E(K.footer.teks) : '') + '</span><span class="kanan"></span><a href="#/verifikasi">Verifikasi dokumen</a>' + (masuk ? '<a href="#/dasbor">Dasbor</a>' : '<a href="#/masuk">Masuk</a><a href="#/daftar">Daftar</a>') + (data.kontak_wa ? '<a href="https://wa.me/' + E(data.kontak_wa) + '" target="_blank" rel="noopener">WhatsApp kami</a>' : '') + '</footer></div>';
+        h += '<footer class="lp-kaki"><span>© ' + new Date().getFullYear() + ' ' + E(nm) + (K.footer.teks ? ' — ' + E(K.footer.teks) : '') + '</span><span class="kanan"></span>' + (masuk ? '<a href="#/dasbor">Dasbor</a>' : '<a href="#/masuk">Masuk</a><a href="#/daftar">Daftar</a>') + (data.kontak_wa ? '<a href="https://wa.me/' + E(data.kontak_wa) + '" target="_blank" rel="noopener">WhatsApp kami</a>' : '') + '</footer></div>';
         el.innerHTML = h;
         QA('[data-ke]', el).forEach(function (b) { b.onclick = function () { var t = document.getElementById(b.getAttribute('data-ke')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
         var box = Q('#lp-harga-isi'); if (!box) return;
@@ -339,9 +349,9 @@
     render: function (el, ctx) {
       var m = ctx.me, sa = m.role === 'SUPER_ADMIN';
       if (sa && ctx.arg[0] === 'beranda') return editorBeranda(el, ctx);
-      el.innerHTML = kepala(m.role === 'SISWA' ? 'Profil' : 'Pengaturan') + (sa ? tabsPengaturan('umum') : '') + '<div class="grid g2" style="align-items:start"><div class="kolom"><form class="kartu kolom" id="f-prof"><h2>Profil</h2>' + Form.field('nama', 'Nama', { nilai: m.nama, wajib: 1, pj: 80 }) + Form.field('email', 'Email', { nilai: m.email, rd: 1 }) + Form.field('hp', 'Nomor WhatsApp', { nilai: m.hp, tipe: 'tel', ph: '081234567890', bantuan: 'Dipakai untuk pemberitahuan (jika diaktifkan sekolah/admin).' }) + Form.sakelar('wa_optout', 'Jangan kirim pemberitahuan WhatsApp massal kepada saya', m.wa_optout) + '<div><button class="btn btn-primer" type="submit">Simpan Profil</button></div></form>' +
+      el.innerHTML = kepala(m.role === 'SISWA' ? 'Profil' : 'Pengaturan') + (sa ? tabsPengaturan('umum') : '') + '<div class="grid g2" style="align-items:start"><div class="kolom"><form class="kartu kolom" id="f-prof"><h2>Profil</h2>' + Form.field('nama', 'Nama', { nilai: m.nama, wajib: 1, pj: 80 }) + Form.field('email', 'Email', { nilai: m.email, rd: 1 }) + Form.field('hp', 'Nomor WhatsApp', { nilai: m.hp, tipe: 'tel', ph: '081234567890', bantuan: 'Dipakai untuk pemberitahuan token dan nilai.' }) + '<div><button class="btn btn-primer" type="submit">Simpan Profil</button></div></form>' +
         '<form class="kartu kolom" id="f-sandi"><h2>Ganti Sandi</h2>' + Form.field('sandi_lama', 'Sandi lama', { tipe: 'password', auto: 'current-password' }) + Form.field('sandi_baru', 'Sandi baru', { tipe: 'password', auto: 'new-password', bantuan: 'Minimal 8 karakter, ada huruf dan angka. Perangkat lain akan keluar otomatis.' }) + '<div><button class="btn btn-primer" type="submit">Ganti Sandi</button></div></form></div>' + (sa ? '<div id="notif">' + UI.skel(5, 40) + '</div>' : '<div class="kartu"><h2>Akun</h2><div class="kolom" style="margin-top:10px"><div><span class="redup">Peran</span><div class="tebal">' + E(roleLabel(m.role)) + '</div></div>' + (m.nama_sekolah ? '<div><span class="redup">Sekolah</span><div class="tebal">' + E(m.nama_sekolah) + '</div></div>' : '') + (m.kelas ? '<div><span class="redup">Kelas</span><div class="tebal">' + E(m.kelas) + '</div></div>' : '') + '</div></div>') + '</div>';
-      Q('#f-prof').onsubmit = function (e) { e.preventDefault(); var f = this, v = Form.ambil(f); UI.tombol(Q('button', f), function () { return API.tulis('auth.profil', { nama: v.nama, hp: v.hp, wa_optout: v.wa_optout }).then(function (u) { Sesi.me = Object.assign(Sesi.me, u); UI.toast('Profil disimpan.', 'ok'); Form.galat(f, {}); }); }).catch(function (er) { if (er.fields) Form.galat(f, er.fields); UI.galat(er); }); };
+      Q('#f-prof').onsubmit = function (e) { e.preventDefault(); var f = this, v = Form.ambil(f); UI.tombol(Q('button', f), function () { return API.tulis('auth.profil', { nama: v.nama, hp: v.hp }).then(function (u) { Sesi.me = Object.assign(Sesi.me, u); UI.toast('Profil disimpan.', 'ok'); Form.galat(f, {}); }); }).catch(function (er) { if (er.fields) Form.galat(f, er.fields); UI.galat(er); }); };
       Q('#f-sandi').onsubmit = function (e) { e.preventDefault(); var f = this, v = Form.ambil(f); UI.tombol(Q('button', f), function () { return API.tulis('auth.gantiSandi', v).then(function (d) { Sesi.simpan(d.token); f.reset(); UI.toast('Sandi diganti.', 'ok'); Form.galat(f, {}); }); }).catch(function (er) { if (er.fields) Form.galat(f, er.fields); UI.galat(er); }); };
       if (sa) API.baca('notif.get', {}, { fresh: true }).then(function (n) {
         if (!ctx.hidup()) return;

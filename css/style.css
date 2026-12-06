@@ -238,6 +238,10 @@ th.cek input,td.cek input{width:17px;height:17px;accent-color:var(--primer);curs
 .eb-item{border:1px solid var(--garis);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--latar)}
 .eb-item-kepala{display:flex;align-items:center;gap:4px}
 .eb-aksi{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-top:8px;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border:1px solid var(--garis);border-radius:14px;box-shadow:0 -4px 14px rgba(0,0,0,.06)}
+/* ringkasan setelah mendaftar */
+.ringkas-daftar{margin:14px 0;padding:6px 16px;background:#fff;border:1px solid var(--garis);border-radius:12px;text-align:left}
+.ringkas-daftar>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--garis)}.ringkas-daftar>div:last-child{border-bottom:0}
+.ringkas-daftar dt{color:var(--teks2);font-size:14px}.ringkas-daftar dd{margin:0;font-weight:600;text-align:right;word-break:break-word}
 /* stok paket */
 .paket.habis,.paket:disabled{opacity:.6;cursor:not-allowed;background:var(--latar)}.paket.habis:hover{border-color:var(--garis)}
 .kotak-stok{border:1px solid var(--garis);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--latar)}

@@ -146,10 +146,11 @@
       var k = this.kunci(action, payload), m = this.mem[k], self = this;
       if (!m) { try { var j = localStorage.getItem('edu_c:' + k); if (j) { m = JSON.parse(j); self.mem[k] = m; } } catch (e) { } }
       if (m && !opsi.tanpaCache) cb(m.d, true);
-      var perluSegar = !m || m.v !== this.versi || opsi.fresh;
+      // Selalu segarkan di latar belakang bila data lokal sudah lebih dari 2 detik (perubahan oleh pengguna lain tidak diketahui klien ini)
+      var perluSegar = !m || m.v !== this.versi || opsi.fresh || (Date.now() - (m.t || 0) > 2000);
       if (m && !perluSegar && !opsi.selalu) return Promise.resolve(m.d);
       return API.baca(action, payload, { fresh: !!(m && m.v !== this.versi) || opsi.fresh }).then(function (d) {
-        var baru = { d: d, v: self.versi };
+        var baru = { d: d, v: self.versi, t: Date.now() };
         var sama = m && JSON.stringify(m.d) === JSON.stringify(d);
         self.mem[k] = baru;
         try { var s = JSON.stringify(baru); if (s.length < 200000) localStorage.setItem('edu_c:' + k, s); } catch (e) { }
