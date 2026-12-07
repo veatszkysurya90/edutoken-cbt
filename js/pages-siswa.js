@@ -1,3 +1,4 @@
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-siswa'] = '1.5.0';
 /* pages-siswa.js — Ujian Saya, layar pengerjaan ujian (mode fokus), Hasil. */
 (function () {
   'use strict';

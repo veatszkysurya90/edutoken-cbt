@@ -1,3 +1,4 @@
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['core'] = '1.5.0';
 /* core.js — klien API, cache SWR, UI kit, router, shell. Tanpa framework. */
 (function () {
   'use strict';
@@ -8,6 +9,15 @@
   function jeda(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function debounce(fn, ms) { var t; return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); }; }
   W.E = E; W.Q = Q; W.QA = QA; W.jeda = jeda; W.debounce = debounce;
+
+  // ───────── Pemeriksa versi berkas: mendeteksi unggahan GitHub / deploy Apps Script yang belum lengkap ─────────
+  var EDU_VERSI = '1.5.0', BERKAS_WAJIB = ['core', 'edumark', 'pages-umum', 'pages-admin', 'pages-guru', 'pages-siswa'];
+  function mm(v) { return String(v || '').split('.').slice(0, 2).join('.'); }
+  W.EDU_VERSI = EDU_VERSI;
+  W.cekVersi = function () {
+    var lama = BERKAS_WAJIB.filter(function (b) { return mm((W.EDU_BERKAS || {})[b]) !== mm(EDU_VERSI); }).map(function (b) { return b + '.js'; }), server = W.EDU_SERVER || '';
+    return { frontend: EDU_VERSI, server: server, berkasLama: lama, serverLama: !!server && mm(server) !== mm(EDU_VERSI) };
+  };
 
   // ───────── Ikon (gaya garis, 24px) ─────────
   var IK = {
@@ -83,6 +93,7 @@
   }
   function galatApi(er) { var e = new Error(er.message || 'Terjadi kesalahan.'); e.code = er.code; e.fields = er.fields; return e; }
   function tanganiRespon(r) {
+      if (r && r.v) W.EDU_SERVER = r.v;
     if (r.tokenBaru) S.simpan(r.tokenBaru);
     if (r.nq) setTimeout(kuras, 400);
     if (!r.ok) { if (r.error.code === 'AUTH_REQUIRED' && S.token) { S.keluar('Sesi berakhir. Silakan masuk kembali.'); } throw galatApi(r.error); }
