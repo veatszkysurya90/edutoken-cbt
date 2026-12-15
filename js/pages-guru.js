@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-guru'] = '1.5.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-guru'] = '1.6.0';
 /* pages-guru.js — Paket Ujian, Bank Soal (editor LaTeX/tabel/gambar + pratinjau), Koreksi Esai. */
 (function () {
   'use strict';

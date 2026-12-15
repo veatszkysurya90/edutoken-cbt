@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-umum'] = '1.5.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-umum'] = '1.6.0';
 /* pages-umum.js — Masuk/Daftar, Verifikasi dokumen, Dasbor, Rekap hasil, Pengaturan, Beli token. */
 (function () {
   'use strict';
@@ -386,7 +386,7 @@
   H['beli-token'] = {
     render: function (el, ctx) {
       var st = { langkah: 1, tab: 'hitung', item: null, metode: 'TRANSFER_BCA', bukti: null, harga: 0, paket: [], siswa: 30, mapel: 1 }, info = null;
-      el.innerHTML = kepala('Beli Token') + '<div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start" id="beli-grid"><div><div class="kartu" id="wizard">' + UI.skel(3, 70) + '</div></div><div class="kolom" id="samping"></div></div><div style="margin-top:18px"><h2 style="margin-bottom:10px">Riwayat Transaksi</h2><div id="riwayat">' + UI.skel(3, 40) + '</div></div>';
+      el.innerHTML = kepala('Beli Token') + '<div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start" id="beli-grid"><div><div class="kartu" id="wizard">' + UI.skel(3, 70) + '</div></div><div class="kolom" id="samping"></div></div><div style="margin-top:18px"><div class="baris" style="margin-bottom:10px"><h2>Riwayat Transaksi</h2><button class="btn btn-garis btn-merah btn-sm kanan" id="hapus-semua">' + ik('hapus', 16) + ' Hapus Semua Riwayat</button></div><div id="riwayat">' + UI.skel(3, 40) + '</div></div>';
       if (window.innerWidth < 900) Q('#beli-grid').style.gridTemplateColumns = '1fr';
       function langkahBar() { return '<div class="langkah">' + ['Pilih Jumlah', 'Bayar', 'Unggah Bukti'].map(function (t, i) { return '<div data-n="' + (i + 1) + '" class="' + (st.langkah === i + 1 ? 'aktif' : st.langkah > i + 1 ? 'selesai' : '') + '">' + t + '</div>'; }).join('') + '</div>'; }
       function hitungHtml() {
@@ -395,6 +395,15 @@
       }
       function gambar() {
         var w = Q('#wizard'), h = langkahBar();
+        if (st.menunggu && st.langkah === 1) {                            // masih ada pesanan menunggu verifikasi → belum boleh membeli lagi
+          var m = st.menunggu;
+          w.innerHTML = h + (st.baruKirim ? UI.banner('ok', '<b>Bukti terkirim.</b> Token terbit setelah admin memverifikasi pembayaran Anda.') + '<div style="height:12px"></div>' : '') +
+            UI.banner('warn', '<b>Pesanan Anda sedang menunggu verifikasi.</b> Anda dapat membeli token lagi setelah pesanan ini diverifikasi atau ditolak oleh admin.') +
+            '<div class="kalk" style="margin-top:14px"><div class="k-baris"><span>Pembelian</span><b>' + E(m.nama_paket) + '</b></div><div class="k-baris"><span>Jumlah token</span><b>' + Fmt.angka(m.jumlah_token) + ' token</b></div><div class="k-baris"><span>Metode</span><b>' + (m.metode === 'QRIS' ? 'QRIS' : 'Transfer BCA') + '</b></div><div class="k-baris"><span>Dikirim</span><b>' + Fmt.tgl(m.dibuat) + '</b></div><div class="k-baris k-total"><span>Nominal</span><b>' + Fmt.rupiah(m.nominal) + '</b></div></div>' +
+            '<div style="margin-top:14px"><button class="btn btn-garis" id="cek-ulang">' + ik('info', 16) + ' Periksa Status</button></div>';
+          Q('#cek-ulang', w).onclick = function () { st.baruKirim = false; UI.tombol(this, function () { return muatRiwayat(true); }); };
+          return;
+        }
         if (st.langkah === 1) {
           h += '<div class="seg" style="margin-bottom:14px"><button data-tab="hitung" class="' + (st.tab === 'hitung' ? 'aktif' : '') + '">Hitung otomatis</button><button data-tab="paket" class="' + (st.tab === 'paket' ? 'aktif' : '') + '">Paket siap pakai</button></div>';
           if (st.tab === 'hitung') {
@@ -434,18 +443,35 @@
             var b = this; if (!st.bukti && !dz.v) return UI.toast('Pilih berkas bukti pembayaran terlebih dahulu.', 'warn'); var bukti = st.bukti || dz.v;
             UI.tombol(b, function () {
               var payload = Object.assign({ metode: st.metode, bukti: { mime: bukti.mime, data: bukti.data } }, st.item.payload);
-              return API.tulis('transaksi.buat', payload, { timeout: 60000 }).then(function () { st.langkah = 1; st.item = null; st.bukti = null; gambar(); muatRiwayat(true); Q('#wizard').insertAdjacentHTML('afterbegin', UI.banner('ok', '<b>Bukti terkirim.</b> Status: Menunggu verifikasi. Token terbit setelah admin memverifikasi pembayaran Anda.') + '<div style="height:14px"></div>'); });
-            }).catch(UI.galat);
+              return API.tulis('transaksi.buat', payload, { timeout: 60000 }).then(function (t) { st.langkah = 1; st.item = null; st.bukti = null; st.menunggu = t; st.baruKirim = true; gambar(); muatRiwayat(true); });
+            }).catch(function (er) { if (er && er.code === 'MENUNGGU_VERIFIKASI') { st.langkah = 1; st.item = null; muatRiwayat(true); } UI.galat(er); });
           };
         }
       }
       Promise.all([API.baca('tarif.get', {}, { fresh: true }), API.baca('paket.list', {}, { fresh: true }), API.baca('token.sekolah', {}, { fresh: true })]).then(function (r) {
         if (!ctx.hidup()) return; st.harga = r[0].harga_token; st.paket = r[1]; if (r[2].siswa && r[2].siswa.length) st.siswa = r[2].siswa.length;
-        gambar();
+        st.siap = true; gambar();
         Q('#samping').innerHTML = '<div class="kartu"><div class="kartu-judul"><h3>Saldo Token Sekolah</h3></div><div class="angka stat" style="padding:0;font-size:34px;color:var(--primer)">' + r[2].saldo + '</div><div class="kecil redup">' + r[2].terdistribusi + ' sudah dibagikan • ' + r[2].terpakai + ' terpakai</div><a class="btn btn-garis btn-blok" href="#/distribusi" style="margin-top:12px">Bagikan ke Siswa</a></div>';
       }).catch(UI.galat);
+      function hasilHapus(r) {
+        if (r.dihapus) UI.toast(r.dihapus + ' riwayat transaksi dihapus.', 'ok'); else if (!(r.dilewati || []).length) UI.toast('Tidak ada riwayat yang dapat dihapus.', 'info');
+        if (r.dilewati && r.dilewati.length) UI.modal({ judul: r.dihapus ? 'Sebagian tidak dihapus' : 'Tidak dapat dihapus', ok: 'Mengerti', batal: 'Tutup', isi: '<p class="redup">' + r.dilewati.length + ' transaksi dilewati:</p><ul class="daftar-lewat">' + r.dilewati.map(function (x) { return '<li><b>' + E(x.nama || '—') + '</b><span class="redup"> — ' + E(x.alasan) + '</span></li>'; }).join('') + '</ul>' });
+      }
+      function hapusTrx(rows, semua) {
+        UI.konfirm(semua ? 'Hapus semua riwayat transaksi?' : 'Hapus ' + rows.length + ' riwayat transaksi?', (semua ? 'Semua transaksi berstatus <b>Lunas</b> dan <b>Ditolak</b> akan dihapus dari riwayat Anda.' : 'Riwayat yang dipilih akan dihapus dari daftar Anda.') + '<br><br>Pesanan yang <b>masih menunggu verifikasi tidak ikut dihapus</b>. Token yang sudah terbit dan saldo sekolah tidak berubah.', semua ? 'Ya, hapus semua' : 'Ya, hapus', true).then(function (y) {
+          if (!y) return;
+          API.tulis('transaksi.hapus', semua ? { semua: true } : { ids: rows.map(function (r) { return r.id; }) }).then(function (r) { hasilHapus(r); muatRiwayat(true); }).catch(UI.galat);
+        });
+      }
+      Q('#hapus-semua').onclick = function () { hapusTrx([], true); };
       function muatRiwayat(fresh) {
-        Data.baca('transaksi.list', {}, function (d) { if (!ctx.hidup()) return; Tabel(Q('#riwayat'), { baris: d, cari: false, pp: 6, kolom: [{ k: 'dibuat', label: 'Tanggal', render: function (r) { return Fmt.tgl(r.dibuat); } }, { k: 'nama_paket', label: 'Pembelian' }, { k: 'jumlah_token', label: 'Token', render: function (r) { return Fmt.angka(r.jumlah_token); } }, { k: 'nominal', label: 'Nominal', render: function (r) { return Fmt.rupiah(r.nominal); } }, { k: 'metode', label: 'Metode', render: function (r) { return r.metode === 'QRIS' ? 'QRIS' : 'BCA'; } }, { k: 'status', label: 'Status', render: function (r) { return pill(r.status) + (r.catatan && r.status === 'DITOLAK' ? '<div class="kecil redup">' + E(r.catatan) + '</div>' : ''); } }], kosong: UI.kosong('Belum ada transaksi', 'Transaksi Anda akan tampil di sini.') }); }, { fresh: fresh }).catch(function () { });
+        return Data.baca('transaksi.list', {}, function (d) {
+          if (!ctx.hidup()) return;
+          var tunggu = d.filter(function (t) { return t.status === 'MENUNGGU'; })[0] || null, sblm = st.menunggu;
+          st.menunggu = tunggu; if (!tunggu) st.baruKirim = false;
+          if (st.langkah === 1 && st.siap && (!!sblm !== !!tunggu || (sblm && tunggu && sblm.id !== tunggu.id))) gambar();
+          Tabel(Q('#riwayat'), { baris: d, cari: false, pp: 6, pilih: { bisa: function (r) { return r.status !== 'MENUNGGU'; }, aksi: [{ label: 'Hapus', ikon: 'hapus', kelas: 'btn-bahaya', onKlik: function (rows) { hapusTrx(rows); } }] }, aksi: function (r) { return r.status !== 'MENUNGGU' ? '<button class="btn btn-hantu btn-ikon btn-merah" data-act="hapus" aria-label="Hapus riwayat transaksi" title="Hapus riwayat">' + ik('hapus', 16) + '</button>' : ''; }, onAksi: function (a, r) { if (a === 'hapus') hapusTrx([r]); }, kolom: [{ k: 'dibuat', label: 'Tanggal', render: function (r) { return Fmt.tgl(r.dibuat); } }, { k: 'nama_paket', label: 'Pembelian' }, { k: 'jumlah_token', label: 'Token', render: function (r) { return Fmt.angka(r.jumlah_token); } }, { k: 'nominal', label: 'Nominal', render: function (r) { return Fmt.rupiah(r.nominal); } }, { k: 'metode', label: 'Metode', render: function (r) { return r.metode === 'QRIS' ? 'QRIS' : 'BCA'; } }, { k: 'status', label: 'Status', render: function (r) { return pill(r.status) + (r.catatan && r.status === 'DITOLAK' ? '<div class="kecil redup">' + E(r.catatan) + '</div>' : ''); } }], kosong: UI.kosong('Belum ada transaksi', 'Transaksi Anda akan tampil di sini.') });
+        }, { fresh: fresh, tanpaCache: !!fresh }).catch(function () { });
       }
       muatRiwayat();
     }

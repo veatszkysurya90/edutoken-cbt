@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['edumark'] = '1.5.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['edumark'] = '1.6.0';
 /* EduMark — format teks soal yang AMAN (tanpa HTML mentah):
  *   teks biasa • **tebal** • *miring* • $rumus$ • $$rumus blok$$ • ![gambar](ID_FILE_DRIVE) • tabel | a | b | • daftar "- item"
  * Rumus dirender KaTeX (dimuat malas dari cdnjs, versi dipatok). Bila KaTeX gagal dimuat, rumus tampil sebagai teks mentah. */

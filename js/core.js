@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['core'] = '1.5.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['core'] = '1.6.0';
 /* core.js — klien API, cache SWR, UI kit, router, shell. Tanpa framework. */
 (function () {
   'use strict';
@@ -11,7 +11,7 @@
   W.E = E; W.Q = Q; W.QA = QA; W.jeda = jeda; W.debounce = debounce;
 
   // ───────── Pemeriksa versi berkas: mendeteksi unggahan GitHub / deploy Apps Script yang belum lengkap ─────────
-  var EDU_VERSI = '1.5.0', BERKAS_WAJIB = ['core', 'edumark', 'pages-umum', 'pages-admin', 'pages-guru', 'pages-siswa'];
+  var EDU_VERSI = '1.6.0', BERKAS_WAJIB = ['core', 'edumark', 'pages-umum', 'pages-admin', 'pages-guru', 'pages-siswa'];
   function mm(v) { return String(v || '').split('.').slice(0, 2).join('.'); }
   W.EDU_VERSI = EDU_VERSI;
   W.cekVersi = function () {
