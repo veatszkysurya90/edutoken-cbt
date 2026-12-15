@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-admin'] = '1.7.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-admin'] = '1.8.0';
 /* pages-admin.js — Sekolah, Pengguna, Paket Token, Transaksi, Pembayaran, Distribusi, Jadwal, Blast WA. */
 (function () {
   'use strict';

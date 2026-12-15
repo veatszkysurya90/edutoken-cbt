@@ -1,9 +1,39 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-guru'] = '1.7.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-guru'] = '1.8.0';
 /* pages-guru.js — Paket Ujian, Bank Soal (editor LaTeX/tabel/gambar + pratinjau), Koreksi Esai. */
 (function () {
   'use strict';
   var H = window.Halaman, kepala = window.kepalaHalaman;
   var HURUF = ['A', 'B', 'C', 'D', 'E'];
+  // ── Unduh naskah soal sebagai Word (.docx). Pembuat dokumen (js/word.js) dimuat hanya saat dibutuhkan. ──
+  var wordJanji = null;
+  function muatWord() {
+    if (window.EduWord) return Promise.resolve();
+    if (wordJanji) return wordJanji;
+    wordJanji = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = 'js/word.js?v=' + (window.EDU_VERSI || ''); sc.async = true;
+      sc.onload = function () { window.EduWord ? res() : rej(new Error('js/word.js tidak lengkap.')); };
+      sc.onerror = function () { wordJanji = null; rej(new Error('Berkas js/word.js belum ada di situs. Unggah berkas itu ke folder js di GitHub, lalu coba lagi.')); };
+      document.head.appendChild(sc);
+    });
+    return wordJanji;
+  }
+  function unduhWord(idUjian) {
+    var pr = UI.modal({ judul: 'Unduh naskah soal (Word)', ok: 'Unduh .docx', isi: '<p class="redup" style="margin-bottom:12px">Naskah berisi kop ujian, wacana, soal, dan pilihan jawaban. Rumus tampil sebagai <b>persamaan Word</b> (bukan kode LaTeX) dan tetap dapat diedit. Gambar soal ikut dimasukkan.</p><label class="baris" style="gap:10px;cursor:pointer;align-items:flex-start"><input type="checkbox" id="wk" checked style="margin-top:3px"><span><b>Sertakan kunci jawaban & pedoman penskoran</b><br><span class="kecil redup">Ditaruh di halaman terpisah di akhir dokumen. Matikan untuk naskah yang dibagikan.</span></span></label>' });
+    var kunci = true, cb = Q('.modal #wk'); cb.onchange = function () { kunci = cb.checked; };
+    pr.then(function (y) {
+      if (!y) return;
+      UI.toast('Menyiapkan dokumen Word…', 'info', 4000);
+      Promise.all([muatWord(), EM.muatKatex(), API.panggil('soal.ekspor', { id_ujian: idUjian }, { tanpaUlang: true, timeout: 90000 })]).then(function (r) {
+        if (!r[1]) throw new Error('Pustaka rumus (KaTeX) gagal dimuat. Periksa koneksi lalu coba lagi.');
+        var d = r[2].data;
+        return EduWord.buat(d, { kunci: kunci }).then(function (blob) {
+          var url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = EduWord.namaBerkas(d.ujian.judul, kunci); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+          UI.toast('Naskah soal diunduh.', 'ok');
+        });
+      }).catch(UI.galat);
+    });
+  }
+  window.unduhNaskahWord = unduhWord;
   function jadwalTeks(u) { return !u.jadwal_mulai && !u.jadwal_selesai ? 'Tanpa jadwal' : Fmt.tgl(u.jadwal_mulai) + (u.jadwal_selesai ? ' → ' + Fmt.jam(u.jadwal_selesai) : ''); }
 
   // ───────── Paket Ujian ─────────
@@ -64,10 +94,12 @@
               { k: 'jumlah_soal', label: 'Soal', urut: 1, render: function (u) { return u.jumlah_soal + ' <span class="kecil redup">(' + Fmt.angka(u.total_bobot) + ' poin)</span>'; } },
               { k: 'peserta', label: 'Peserta', urut: 1, render: function (u) { return u.selesai + '/' + u.peserta; } },
               { k: 'status', label: 'Status', urut: 1, render: function (u) { return pill(u.status); } }],
-            aksi: function (u) { return '<div class="baris" style="gap:4px;flex-wrap:nowrap"><button class="btn btn-garis btn-sm" data-act="soal">Soal</button><button class="btn btn-hantu btn-sm" data-act="pantau">Pantau</button><button class="btn btn-hantu btn-sm" data-act="ubah">Ubah</button><button class="btn btn-hantu btn-sm" data-act="status">' + (u.status === 'DRAFT' ? 'Terbitkan' : u.status === 'TERBIT' ? 'Tutup' : 'Buka lagi') + '</button>' + '<button class="btn btn-hantu btn-sm btn-merah" data-act="hapus" aria-label="Hapus paket ujian ' + E(u.judul) + '" title="Hapus paket ujian">' + ik('hapus', 16) + ' Hapus</button>' + '</div>'; },
+            aksi: function (u) { return '<div class="baris" style="gap:4px;flex-wrap:nowrap"><button class="btn btn-garis btn-sm" data-act="soal">Soal</button><button class="btn btn-hantu btn-ikon" data-act="pv" title="Pratinjau tampilan siswa" aria-label="Pratinjau ' + E(u.judul) + '">' + ik('mata', 16) + '</button><button class="btn btn-hantu btn-ikon" data-act="word" title="Unduh naskah soal (Word)" aria-label="Unduh Word ' + E(u.judul) + '">' + ik('unduh', 16) + '</button><button class="btn btn-hantu btn-sm" data-act="pantau">Pantau</button><button class="btn btn-hantu btn-sm" data-act="ubah">Ubah</button><button class="btn btn-hantu btn-sm" data-act="status">' + (u.status === 'DRAFT' ? 'Terbitkan' : u.status === 'TERBIT' ? 'Tutup' : 'Buka lagi') + '</button>' + '<button class="btn btn-hantu btn-sm btn-merah" data-act="hapus" aria-label="Hapus paket ujian ' + E(u.judul) + '" title="Hapus paket ujian">' + ik('hapus', 16) + ' Hapus</button>' + '</div>'; },
             onAksi: function (a, u, btn) {
               if (a === 'soal') return Router.go('bank-soal/' + u.id);
               if (a === 'pantau') return Router.go('monitor/' + u.id);
+              if (a === 'pv') return u.jumlah_soal ? Router.go('ujian/' + u.id + '/pratinjau') : UI.toast('Tambahkan soal dulu untuk melihat pratinjau.', 'warn');
+              if (a === 'word') return u.jumlah_soal ? unduhWord(u.id) : UI.toast('Ujian ini belum memiliki soal.', 'warn');
               if (a === 'ubah') return formUjian(u, function () { muat(true); });
               if (a === 'status') { var ke = u.status === 'DRAFT' ? 'TERBIT' : u.status === 'TERBIT' ? 'SELESAI' : 'TERBIT'; return UI.tombol(btn, function () { return API.tulis('ujian.status', { id: u.id, status: ke }).then(function () { UI.toast(ke === 'TERBIT' ? 'Ujian diterbitkan. Siswa dapat melihatnya.' : 'Ujian ditutup.', 'ok'); return muat(true); }); }).catch(UI.galat); }
               if (a === 'hapus') return UI.konfirm('Hapus paket ujian?', 'Paket <b>"' + E(u.judul) + '"</b> beserta soal' + (u.selesai ? ' dan ' + u.selesai + ' hasil siswa' : '') + ' akan dihapus. Paket langsung <b>hilang dari daftar ujian dan hasil siswa</b>, dari jadwal, monitoring, dan rekap.' + (u.peserta > u.selesai ? '<br><br><b>' + (u.peserta - u.selesai) + ' siswa masih mengerjakan.</b> Hapus setelah mereka selesai.' : '') + '<br><br>Tindakan ini tidak dapat dibatalkan.', 'Ya, hapus', true).then(function (y) { if (y) API.tulis('ujian.hapus', { id: u.id }).then(function () { UI.toast('Paket ujian dihapus.', 'ok'); muat(true); }, UI.galat); });
@@ -242,7 +274,9 @@
     }
     function kepalaUjian() {
       var u = data.ujian;
-      Q('#kep').innerHTML = '<a class="btn btn-hantu" href="#/bank-soal">← Semua ujian</a><h1 style="font-size:20px">' + E(u.judul) + '</h1>' + pill(u.status) + '<span class="kanan"></span>' + (u.status === 'DRAFT' ? '<button class="btn btn-primer" id="terbit">' + ik('main', 16) + ' Terbitkan ujian</button>' : u.status === 'TERBIT' && !u.terkunci ? '<button class="btn btn-abu" id="draf">Kembalikan ke draf</button>' : '');
+      Q('#kep').innerHTML = '<a class="btn btn-hantu" href="#/bank-soal">← Semua ujian</a><h1 style="font-size:20px">' + E(u.judul) + '</h1>' + pill(u.status) + '<span class="kanan"></span>' + (data.soal.length ? '<button class="btn btn-garis" id="pv-ujian" title="Lihat ujian persis seperti tampilan siswa">' + ik('mata', 16) + ' Pratinjau</button><button class="btn btn-garis" id="word-ujian" title="Unduh naskah soal sebagai Word">' + ik('unduh', 16) + ' Unduh Word</button>' : '') + (u.status === 'DRAFT' ? '<button class="btn btn-primer" id="terbit">' + ik('main', 16) + ' Terbitkan ujian</button>' : u.status === 'TERBIT' && !u.terkunci ? '<button class="btn btn-abu" id="draf">Kembalikan ke draf</button>' : '');
+      var pv = Q('#pv-ujian'); if (pv) pv.onclick = function () { function go() { kotor = false; window.onbeforeunload = null; Router.go('ujian/' + u.id + '/pratinjau'); } if (kotor) UI.konfirm('Perubahan belum disimpan', 'Pratinjau memakai soal yang sudah tersimpan. Perubahan yang belum disimpan akan hilang.', 'Buang & buka pratinjau', true).then(function (y) { if (y) go(); }); else go(); };
+      var wd = Q('#word-ujian'); if (wd) wd.onclick = function () { if (kotor) UI.toast('Simpan soal dulu agar perubahan ikut masuk ke naskah.', 'warn'); unduhWord(u.id); };
       var t = Q('#terbit'); if (t) t.onclick = function () { UI.tombol(this, function () { return API.tulis('ujian.status', { id: u.id, status: 'TERBIT' }).then(function () { UI.toast('Ujian diterbitkan.', 'ok'); return muat(f && f.id); }); }).catch(UI.galat); };
       var d = Q('#draf'); if (d) d.onclick = function () { UI.tombol(this, function () { return API.tulis('ujian.status', { id: u.id, status: 'DRAFT' }).then(function () { return muat(f && f.id); }); }).catch(UI.galat); };
     }
@@ -332,15 +366,37 @@
         var baris = d.siswa.filter(function (s) { return !saring || s.status === saring; });
         Tabel(Q('#tbm'), { baris: baris, pp: 25, caripH: 'Cari nama siswa…', kolom: [
           { k: 'nama', label: 'Siswa', urut: 1, render: function (s) { return '<div class="tebal">' + E(s.nama) + '</div><div class="kecil redup">' + E(s.kelas || '') + '</div>'; }, teks: function (s) { return s.nama + ' ' + s.kelas; } },
-          { k: 'status', label: 'Status', urut: 1, render: function (s) { return pill(s.status, LBL[s.status]); } },
+          { k: 'status', label: 'Status', urut: 1, render: function (s) { return pill(s.status, LBL[s.status]) + (s.ulang ? '<div class="kecil" style="color:var(--primer);font-weight:600;margin-top:3px">' + ik('ulang', 12) + ' Ujian ulang diizinkan</div>' : '') + (s.percobaan > 1 ? '<div class="kecil redup" style="margin-top:2px">Percobaan ke-' + s.percobaan + '</div>' : ''); } },
           { k: 'terjawab', label: 'Terjawab', urut: 1, render: function (s) { return s.status === 'BELUM' ? '—' : s.terjawab + ' / ' + s.total_soal; } },
           { k: 'pelanggaran', label: 'Pelanggaran', urut: 1, render: function (s) { if (s.status === 'BELUM') return '—'; var ac = d.ujian.ac, tip = (s.log || []).map(function (l) { return (LABEL_PELANGGARAN[l.j] || l.j) + ' ' + Fmt.jam(l.t); }).join('\n'); return '<span class="' + (s.pelanggaran ? 'tebal' : '') + '" style="' + (s.pelanggaran ? 'color:var(--bahaya,#B71C1C)' : '') + '" title="' + E(tip) + '">' + s.pelanggaran + (ac.aktif ? ' / ' + ac.maks : '') + '</span>' + ((s.log || []).length ? '<div class="kecil redup">' + E(LABEL_PELANGGARAN[s.log[s.log.length - 1].j] || s.log[s.log.length - 1].j) + '</div>' : ''); } },
           { k: 'sisa_ms', label: 'Sisa waktu', render: function (s) { return s.sisa_ms == null ? (s.selesai ? '<span class="kecil redup">' + Fmt.jam(s.selesai) + '</span>' : '—') : '<span class="mono" data-sisa="' + s.sisa_ms + '">' + Fmt.mmss(s.sisa_ms) + '</span>'; } },
           { k: 'nilai', label: 'Nilai', render: function (s) { return s.nilai == null ? '—' : '<b>' + Fmt.angka(s.nilai) + '</b>'; } }],
-          aksi: function (s) { return guru && s.status === 'TERBLOKIR' ? '<button class="btn btn-primer btn-sm" data-act="buka">' + ik('gembok', 14) + ' Buka blokir</button>' : ''; },
-          onAksi: function (a, s) { bukaBlokir(s); },
+          aksi: function (s) {
+            if (!guru) return '';
+            if (s.status === 'TERBLOKIR') return '<button class="btn btn-primer btn-sm" data-act="buka">' + ik('gembok', 14) + ' Buka blokir</button>';
+            if (s.status === 'SELESAI' && s.final) return s.ulang ? '<button class="btn btn-hantu btn-sm" data-act="batal-ulang">Batalkan ujian ulang</button>' : '<button class="btn btn-garis btn-sm" data-act="ulang" title="Izinkan siswa mengerjakan ulang tanpa token">' + ik('ulang', 14) + ' Ujian ulang</button>';
+            return '';
+          },
+          onAksi: function (a, s) { if (a === 'buka') bukaBlokir(s); else if (a === 'ulang') izinUlang(s, false); else if (a === 'batal-ulang') izinUlang(s, true); },
           kosong: UI.kosong(saring ? 'Tidak ada siswa berstatus ini' : 'Belum ada siswa', saring ? 'Coba pilih status lain.' : 'Siswa yang berhak mengikuti ujian ini akan tampil di sini.') });
         tAmbil = Date.now();
+      }
+      // Ujian ulang (opsional): siswa yang sudah selesai boleh mengerjakan lagi, TANPA memakai token
+      function izinUlang(s, batal) {
+        var judul = batal ? 'Batalkan ujian ulang untuk ' + s.nama + '?' : 'Izinkan ' + s.nama + ' ujian ulang?';
+        var isi = batal ? 'Siswa tidak akan bisa memulai ujian ulang. Nilai saat ini tetap berlaku.' : '<ul class="daftar-lewat" style="margin:0">' +
+          '<li><b>Tidak memakai token</b> siswa.</li>' +
+          '<li>Siswa melihat tombol <b>Mulai ujian ulang</b> di halaman Ujian Saya, dengan waktu ' + data.ujian.durasi_menit + ' menit penuh sejak mulai (walau jadwal ujian sudah lewat).</li>' +
+          '<li>Nilai saat ini' + (s.nilai != null ? ' (<b>' + Fmt.angka(s.nilai) + '</b>)' : '') + ' tetap berlaku sampai siswa memulai ujian ulang. Setelah ujian ulang dikumpulkan, <b>nilai baru menggantikan nilai lama</b>. Jawaban dan nilai lama disimpan di sheet Riwayat_Ujian.</li>' +
+          '<li>Izin dapat dibatalkan selama siswa belum memulai.</li></ul>';
+        UI.konfirm(judul, isi, batal ? 'Batalkan izin' : 'Izinkan ujian ulang', batal).then(function (y) {
+          if (!y) return;
+          API.tulis('monitor.ulang', { id_ujian: id, ids: [s.id], batal: batal }).then(function (r) {
+            if (r.jumlah) UI.toast(batal ? 'Izin ujian ulang ' + s.nama + ' dibatalkan.' : s.nama + ' dapat mengerjakan ujian ulang dari halaman Ujian Saya.', 'ok', 5000);
+            else UI.toast((r.dilewati[0] && r.dilewati[0].alasan) || 'Tidak ada perubahan.', 'warn', 6000);
+            ambil();
+          }).catch(UI.galat);
+        });
       }
       function bukaBlokir(s) {
         var d = UI.drawer({ judul: 'Buka blokir — ' + s.nama, isi: '<div class="kolom">' + UI.banner('warn', 'Siswa diblokir setelah <b>' + s.pelanggaran + ' pelanggaran</b>' + ((s.log || []).length ? ' (terakhir: ' + E(LABEL_PELANGGARAN[s.log[s.log.length - 1].j] || '') + ')' : '') + '. Setelah dibuka, hitungan pelanggaran diulang dari 0 dan siswa dapat melanjutkan dengan jawaban yang sudah tersimpan.') + '<div class="kecil redup">Sisa waktu siswa: <b>' + Fmt.mmss(s.sisa_ms || 0) + '</b>. Waktu ujian tetap berjalan selama diblokir.</div>' + Form.field('tambah_menit', 'Tambahan waktu (menit)', { tipe: 'select', opsi: [['0', 'Tanpa tambahan'], ['5', '+5 menit'], ['10', '+10 menit'], ['15', '+15 menit'], ['30', '+30 menit']], nilai: '0', bantuan: 'Opsional, untuk mengganti waktu yang terpakai saat diblokir.' }) + '</div>', kaki: '<button class="btn btn-abu" data-x2>Batal</button><button class="btn btn-primer" id="ya">Buka Blokir</button>' });

@@ -269,3 +269,11 @@ th.cek input,td.cek input{width:17px;height:17px;accent-color:var(--primer);curs
 .wacana-item [data-wsoal]{border-top:1px solid var(--garis);border-radius:0;justify-content:flex-start;padding:6px 10px;font-size:12.5px;width:100%}
 .wacana-lipat{border:1px solid var(--garis);border-radius:10px;padding:8px 12px;margin:8px 0;background:#FFFCFB}.wacana-lipat summary{cursor:pointer;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}.wacana-lipat .wacana-pv-isi{margin-top:8px;max-height:320px}
 @media(max-width:1180px){.wacana-list{flex-direction:row;overflow-x:auto}.wacana-item{min-width:220px}}
+
+/* v1.8 */
+.btn-terkunci{opacity:.5;cursor:not-allowed;filter:grayscale(.2)}
+.banner-blokir{display:flex;gap:14px;align-items:center;background:#FFF4F3;border:1.5px solid #F4B4B0;border-left:5px solid var(--primer);border-radius:14px;padding:14px 16px;margin-bottom:16px;color:var(--teks)}.banner-blokir .bb-ikon{width:46px;height:46px;border-radius:12px;background:var(--primer-muda);color:var(--primer);display:grid;place-items:center;flex:none}.banner-blokir .kecil{margin-top:3px;color:var(--teks2);line-height:1.5}
+.spin-merah{border-color:#F4B4B0;border-top-color:var(--primer);flex:none}
+.pratinjau-bar{display:flex;gap:10px;align-items:center;background:#EFF6FF;border-bottom:1px solid #BFDBFE;color:#1E3A8A;padding:8px 20px;font-size:13.5px;position:sticky;top:0;z-index:31}.pratinjau-bar span{flex:1;min-width:0}.pratinjau-bar .btn{white-space:nowrap}
+.pratinjau-bar + .ujian-atas{top:41px}
+@media(max-width:560px){.pratinjau-bar{flex-wrap:wrap;padding:8px 12px}.pratinjau-bar + .ujian-atas{position:static}}

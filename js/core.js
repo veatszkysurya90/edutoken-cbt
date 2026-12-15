@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['core'] = '1.7.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['core'] = '1.8.0';
 /* core.js — klien API, cache SWR, UI kit, router, shell. Tanpa framework. */
 (function () {
   'use strict';
@@ -11,7 +11,7 @@
   W.E = E; W.Q = Q; W.QA = QA; W.jeda = jeda; W.debounce = debounce;
 
   // ───────── Pemeriksa versi berkas: mendeteksi unggahan GitHub / deploy Apps Script yang belum lengkap ─────────
-  var EDU_VERSI = '1.7.0', BERKAS_WAJIB = ['core', 'edumark', 'pages-umum', 'pages-admin', 'pages-guru', 'pages-siswa'];
+  var EDU_VERSI = '1.8.0', BERKAS_WAJIB = ['core', 'edumark', 'pages-umum', 'pages-admin', 'pages-guru', 'pages-siswa'];
   function mm(v) { return String(v || '').split('.').slice(0, 2).join('.'); }
   W.EDU_VERSI = EDU_VERSI;
   W.cekVersi = function () {
@@ -21,6 +21,9 @@
 
   // ───────── Ikon (gaya garis, 24px) ─────────
   var IK = {
+    ulang: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    mata: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    unduh: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     buku: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
     dasbor: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',

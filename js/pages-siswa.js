@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-siswa'] = '1.7.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-siswa'] = '1.8.0';
 /* pages-siswa.js — Ujian Saya, layar pengerjaan ujian (mode fokus), Hasil. */
 (function () {
   'use strict';
@@ -28,10 +28,12 @@
   // ───────── Ujian Saya ─────────
   H['ujian-saya'] = {
     render: function (el, ctx) {
-      el.innerHTML = kepala('Ujian Saya') + '<div id="tk"></div><div id="dft">' + UI.skel(3, 90) + '</div>';
+      el.innerHTML = kepala('Ujian Saya') + '<div id="blk"></div><div id="tk"></div><div id="dft">' + UI.skel(3, 90) + '</div>';
+      var tungguTimer = null, blokSebelum = {};
       function mulai(u, btn) {
-        var kode = (Q('#kode') ? Q('#kode').value : '').trim().toUpperCase(), lanjut = u.saya === 'BERJALAN' || u.saya === 'TERBLOKIR';
-        var tanya = lanjut ? Promise.resolve(true) : UI.konfirm('Mulai ujian sekarang?', 'Ujian "' + E(u.judul) + '" berdurasi ' + u.durasi_menit + ' menit dengan ' + u.jumlah_soal + ' soal. Memulai ujian memakai <b>1 token</b>' + (kode ? ' (kode ' + E(kode) + ')' : ' milik Anda') + ' dan timer langsung berjalan.', 'Mulai ujian');
+        var kode = (Q('#kode') ? Q('#kode').value : '').trim().toUpperCase(), lanjut = u.saya === 'BERJALAN' || u.saya === 'TERBLOKIR', ulang = u.saya === 'ULANG';
+        if (ulang) try { sessionStorage.removeItem('edu_j_' + u.id); } catch (e) { }
+        var tanya = lanjut ? Promise.resolve(true) : ulang ? UI.konfirm('Mulai ujian ulang?', 'Guru mengizinkan Anda mengerjakan ulang "' + E(u.judul) + '" (' + u.durasi_menit + ' menit, ' + u.jumlah_soal + ' soal). Ujian ulang <b>tidak memakai token</b>. Jawaban sebelumnya tidak dibawa, dan nilai ujian ulang menggantikan nilai sebelumnya.', 'Mulai ujian ulang') : UI.konfirm('Mulai ujian sekarang?', 'Ujian "' + E(u.judul) + '" berdurasi ' + u.durasi_menit + ' menit dengan ' + u.jumlah_soal + ' soal. Memulai ujian memakai <b>1 token</b>' + (kode ? ' (kode ' + E(kode) + ')' : ' milik Anda') + ' dan timer langsung berjalan.', 'Mulai ujian');
         tanya.then(function (y) {
           if (!y) return;
           if (u.fs) FS.masuk();                                    // wajib dipanggil langsung dari klik pengguna
@@ -46,20 +48,33 @@
           });
         });
       }
+      function infoBlokir() {
+        var b = null; try { b = JSON.parse(sessionStorage.getItem('edu_blokir') || 'null'); } catch (e) { }
+        return b;
+      }
       function muat() {
+        clearTimeout(tungguTimer);
         API.panggil('ujian.saya', {}, { tanpaUlang: true }).then(function (r) {
           if (!ctx.hidup()) return; var d = r.data;
+          // Ujian yang diblokir: siswa menunggu di halaman ini; status diperiksa otomatis sampai guru membuka blokir
+          var adaBlok = d.ujian.some(function (u) { return u.saya === 'TERBLOKIR'; }), bk = infoBlokir();
+          d.ujian.forEach(function (u) { if (blokSebelum[u.id] && u.saya === 'BERJALAN') UI.toast('Guru telah membuka blokir "' + u.judul + '". Silakan lanjutkan ujian.', 'ok', 8000); blokSebelum[u.id] = u.saya === 'TERBLOKIR'; });
+          if (bk && !d.ujian.some(function (u) { return u.id === bk.id && u.saya === 'TERBLOKIR'; })) { try { sessionStorage.removeItem('edu_blokir'); } catch (e) { } bk = null; }
+          var bl = d.ujian.filter(function (u) { return u.saya === 'TERBLOKIR'; });
+          Q('#blk').innerHTML = bl.length ? '<div class="banner-blokir" role="alert"><div class="bb-ikon">' + ik('gembok', 26) + '</div><div style="flex:1;min-width:0"><b>' + (bl.length === 1 ? 'Ujian "' + E(bl[0].judul) + '" diblokir' : bl.length + ' ujian diblokir') + '</b><div class="kecil">Batas pelanggaran tercapai' + (bl.length === 1 && bl[0].ac_maks ? ' (' + bl[0].pelanggaran + ' dari ' + bl[0].ac_maks + ')' : '') + '. Hubungi guru atau pengawas untuk membuka blokir. Waktu ujian tetap berjalan. Halaman ini memeriksa status otomatis, dan tombol <b>Lanjutkan ujian</b> aktif setelah blokir dibuka.</div></div><span class="spin spin-merah" aria-hidden="true"></span></div>' : '';
+          if (adaBlok) tungguTimer = setTimeout(function () { if (ctx.hidup()) muat(); }, 7000);
           Q('#tk').innerHTML = '<div class="kartu" style="margin-bottom:16px"><div class="baris" style="justify-content:space-between;align-items:flex-end"><div class="baris" style="gap:14px"><div class="stat-ikon" style="width:48px;height:48px;border-radius:14px;background:var(--primer-muda);color:var(--primer);display:grid;place-items:center">' + ik('token', 24) + '</div><div><div class="kecil redup">Token saya</div><div style="font-size:26px;font-weight:700;line-height:1.1">' + d.token_tersedia + ' <span class="kecil redup" style="font-weight:500">tersedia</span></div></div></div>' +
             '<div class="field" style="min-width:260px;flex:1;max-width:380px"><label for="kode">Kode token dari sekolah (opsional)</label><input class="input" id="kode" placeholder="XXXX-XXXX-XXXX" autocomplete="off" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase" maxlength="14"></div><div class="kecil redup" style="max-width:240px">Token dibagikan oleh admin sekolah Anda. Ujian dikerjakan dalam layar penuh.</div></div></div>';
           Q('#dft').innerHTML = d.ujian.length ? '<div class="grid g3">' + d.ujian.map(function (u, i) {
             var btn, info = '';
             if (u.saya === 'SELESAI') btn = '<a class="btn btn-abu btn-blok" href="#/hasil">' + ik('piala', 16) + ' Lihat hasil</a>';
             else if (u.saya === 'BERJALAN') btn = '<button class="btn btn-primer btn-blok" data-i="' + i + '">' + ik('main', 16) + ' Lanjutkan ujian</button>';
-            else if (u.saya === 'TERBLOKIR') { btn = '<button class="btn btn-garis btn-blok" data-i="' + i + '">' + ik('gembok', 16) + ' Diblokir — lihat status</button>'; info = 'Hubungi guru untuk membuka blokir'; }
+            else if (u.saya === 'TERBLOKIR') { btn = '<button class="btn btn-garis btn-blok" disabled>' + ik('gembok', 16) + ' Menunggu guru membuka blokir</button>'; info = (u.ac_maks ? 'Pelanggaran ' + u.pelanggaran + '/' + u.ac_maks + ' • ' : '') + 'Sisa waktu ' + Fmt.mmss(u.sisa_ms || 0); }
+            else if (u.saya === 'ULANG') { btn = '<button class="btn btn-primer btn-blok" data-i="' + i + '">' + ik('main', 16) + ' Mulai ujian ulang</button>'; info = 'Diizinkan guru • tanpa token'; }
             else if (u.waktu === 'BELUM') { btn = '<button class="btn btn-abu btn-blok" disabled>Belum dibuka</button>'; info = 'Dibuka ' + Fmt.tgl(u.jadwal_mulai); }
             else if (u.waktu === 'BERAKHIR') btn = '<button class="btn btn-abu btn-blok" disabled>Jadwal berakhir</button>';
             else btn = '<button class="btn btn-primer btn-blok" data-i="' + i + '">' + ik('main', 16) + ' Mulai ujian</button>';
-            return '<div class="kartu"><div class="baris" style="justify-content:space-between"><b style="min-width:0">' + E(u.judul) + '</b>' + (u.saya === 'SELESAI' ? pill('SELESAI') : u.saya === 'BERJALAN' ? pill('BERJALAN') : u.saya === 'TERBLOKIR' ? pill('TERBLOKIR') : u.waktu === 'BUKA' ? pill('BUKA') : u.waktu === 'BELUM' ? pill('DRAFT', 'Belum dibuka') : pill('BERAKHIR')) + '</div>' +
+            return '<div class="kartu"><div class="baris" style="justify-content:space-between"><b style="min-width:0">' + E(u.judul) + '</b>' + (u.saya === 'SELESAI' ? pill('SELESAI') : u.saya === 'ULANG' ? pill('BUKA', 'Ujian ulang') : u.saya === 'BERJALAN' ? pill('BERJALAN') : u.saya === 'TERBLOKIR' ? pill('TERBLOKIR') : u.waktu === 'BUKA' ? pill('BUKA') : u.waktu === 'BELUM' ? pill('DRAFT', 'Belum dibuka') : pill('BERAKHIR')) + '</div>' +
               '<div class="redup kecil" style="margin:4px 0 12px">' + E(u.mapel || '—') + (u.nama_guru ? ' • ' + E(u.nama_guru) : '') + '</div><div class="baris" style="margin-bottom:12px"><span class="pill p-info">' + ik('jam', 13) + ' ' + u.durasi_menit + ' menit</span><span class="pill p-abu">' + u.jumlah_soal + ' soal</span></div>' +
               '<div class="kecil redup" style="margin-bottom:12px;min-height:18px">' + (info || (u.jadwal_selesai ? 'Ditutup ' + Fmt.tgl(u.jadwal_selesai) : 'Tanpa batas jadwal')) + '</div>' + btn + '</div>';
           }).join('') + '</div>' : UI.kosong('Belum ada ujian untuk Anda', 'Ujian akan muncul di sini setelah guru menerbitkannya untuk kelas Anda.');
@@ -89,9 +104,9 @@
   H.ujian = {
     polos: true,
     render: function (el, ctx) {
-      var id = ctx.arg[0], S = { p: null, j: {}, r: {}, i: 0, offset: 0, dirty: false, jalan: false, selesai: false, offline: false, terakhir: 0, mengumpulkan: false, ac: null, v: 0, blok: false, blokTimer: null, gerbang: false, tahan: false, fsOk: true, lastV: 0, gagalFs: 0, memulihkan: false }, timers = [], kunciLokal = 'edu_j_' + id;
-      function lokalSimpan() { try { sessionStorage.setItem(kunciLokal, JSON.stringify({ j: S.j, r: S.r })); } catch (e) { } }
-      function lokalBaca() { try { return JSON.parse(sessionStorage.getItem(kunciLokal) || 'null'); } catch (e) { return null; } }
+      var id = ctx.arg[0], PRATINJAU = ctx.arg[1] === 'pratinjau', S = { pratinjau: PRATINJAU, p: null, j: {}, r: {}, i: 0, offset: 0, dirty: false, jalan: false, selesai: false, offline: false, terakhir: 0, mengumpulkan: false, ac: null, v: 0, blok: false, blokTimer: null, gerbang: false, tahan: false, fsOk: true, lastV: 0, gagalFs: 0, memulihkan: false }, timers = [], kunciLokal = 'edu_j_' + id;
+      function lokalSimpan() { if (S.pratinjau) return; try { sessionStorage.setItem(kunciLokal, JSON.stringify({ j: S.j, r: S.r, pc: (S.p && S.p.percobaan) || 1 })); } catch (e) { } }
+      function lokalBaca() { if (S.pratinjau) return null; try { var lk = JSON.parse(sessionStorage.getItem(kunciLokal) || 'null'); return lk && (lk.pc || 1) === ((S.p && S.p.percobaan) || 1) ? lk : null; } catch (e) { return null; } }
       function bersih() { timers.forEach(clearInterval); timers = []; window.onbeforeunload = null; document.removeEventListener('keydown', tombol); document.removeEventListener('visibilitychange', terlihat); window.removeEventListener('online', simpan); window.removeEventListener('hashchange', cekPindah); document.removeEventListener('fullscreenchange', fsBerubah); document.removeEventListener('webkitfullscreenchange', fsBerubah); window.removeEventListener('blur', jendelaBlur); ['contextmenu', 'copy', 'cut', 'paste', 'dragstart'].forEach(function (ev) { document.removeEventListener(ev, cegah); }); var t = Q('#ac-tirai'); if (t) t.remove(); }
       function cekPindah() {
         if (ctx.hidup()) return;
@@ -99,15 +114,17 @@
         bersih();
       }
       function galatAwal(e) {
+        if (S.pratinjau) { el.innerHTML = '<div class="login-kanan" style="min-height:100vh"><div class="login-kartu tengah">' + ik('awas', 40) + '<h2 style="margin:10px 0">Pratinjau tidak dapat dibuka</h2><p class="redup">' + E(e.message) + '</p><p style="margin-top:16px"><a class="btn btn-primer" href="#/bank-soal/' + E(id) + '">Kembali ke Bank Soal</a></p></div></div>'; return; }
         el.innerHTML = '<div class="login-kanan" style="min-height:100vh"><div class="login-kartu tengah">' + ik(e.code === 'SELESAI' || e.code === 'WAKTU_HABIS' ? 'ok' : 'awas', 40) + '<h2 style="margin:10px 0">' + (e.code === 'WAKTU_HABIS' ? 'Waktu ujian habis' : e.code === 'SELESAI' ? 'Ujian sudah dikumpulkan' : 'Ujian tidak dapat dibuka') + '</h2><p class="redup">' + E(e.message) + '</p><p style="margin-top:16px"><a class="btn btn-primer" href="#/ujian-saya">Kembali ke Ujian Saya</a></p></div></div>';
       }
       function mulaiDengan(p) {
         S.p = p; S.offset = p.now - Date.now(); S.j = Object.assign({}, p.jawaban); S.r = Object.assign({}, p.ragu);
+        if (p.terblokir) { S.ac = p.ac; S.v = p.pelanggaran || 0; return tampilBlokir(); }      // diblokir: kembali ke Ujian Saya
         var lk = lokalBaca(); if (lk) { Object.keys(lk.j || {}).forEach(function (k) { if (lk.j[k] !== S.j[k]) { S.j[k] = lk.j[k]; S.dirty = true; } }); Object.keys(lk.r || {}).forEach(function (k) { if (lk.r[k] !== S.r[k]) { S.r[k] = lk.r[k]; S.dirty = true; } }); }
         gambarKerangka(); acInit(); if (S.blok) tampilBlokir(); else { tampilSoal(0); tampilNav(); } tick();
         timers.push(setInterval(tick, 1000)); timers.push(setInterval(function () { if (S.dirty) simpan(); }, 8000));
         document.addEventListener('keydown', tombol); document.addEventListener('visibilitychange', terlihat); window.addEventListener('online', simpan); window.addEventListener('hashchange', cekPindah);
-        window.onbeforeunload = function () { return S.selesai ? undefined : 'Ujian sedang berlangsung. Yakin ingin meninggalkan halaman?'; };
+        window.onbeforeunload = S.pratinjau ? null : function () { return S.selesai ? undefined : 'Ujian sedang berlangsung. Yakin ingin meninggalkan halaman?'; };
         if (S.dirty) simpan();
       }
       function terlihat() { if (document.hidden) { if (S.ac && S.ac.aktif && S.ac.tab && !S.selesai && !S.blok && !S.gerbang) lapor('pindah_tab'); } else { tick(); if (S.dirty && !S.blok) simpan(); } }
@@ -119,6 +136,7 @@
       }
       function setStatus(teks, tipe) { var s = Q('#ss'); if (!s) return; s.className = 'status-simpan ' + (tipe || 'ok'); s.innerHTML = ik(tipe === 'off' ? 'awas' : 'ok', 14) + '<span>' + E(teks) + '</span>'; }
       function simpan() {
+        if (S.pratinjau) { S.dirty = false; setStatus('Pratinjau — jawaban tidak disimpan', 'ok'); return Promise.resolve(); }
         if (S.jalan || S.selesai || S.mengumpulkan) return Promise.resolve();
         S.jalan = true; S.dirty = false; var j = Object.assign({}, S.j), r = Object.assign({}, S.r);
         setStatus('Menyimpan…', 'ok');
@@ -131,15 +149,29 @@
       }
       var simpanTunda = debounce(simpan, 2500);
       function ubah() { S.dirty = true; lokalSimpan(); simpanTunda(); tampilNav(); }
+      // Soal yang belum dijawab (indeks). Tombol Kumpulkan terkunci selama masih ada (pengumpulan otomatis saat waktu habis tetap berjalan).
+      function belumDijawab() { var b = []; S.p.soal.forEach(function (s, i) { var v = S.j[s.id]; if (v === undefined || v === null || String(v).trim() === '') b.push(i); }); return b; }
+      function updKumpul() {
+        var k = Q('#kumpul'); if (!k || S.mengumpulkan) return; var b = belumDijawab().length;
+        k.classList.toggle('btn-terkunci', b > 0); k.setAttribute('aria-disabled', b > 0 ? 'true' : 'false');
+        k.title = b > 0 ? b + ' soal belum dijawab. Klik untuk menuju soal yang belum dijawab.' : 'Kumpulkan jawaban';
+      }
       function gambarKerangka() {
         S.wKini = '';
-        el.innerHTML = '<div class="ujian-shell"><header class="ujian-atas"><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + E(S.p.ujian.judul) + '</b><div class="kecil redup">' + E(S.p.ujian.mapel || '') + '</div></div><span class="kanan"></span><span class="pill p-abu sembunyi" id="ac-chip"></span><div class="status-simpan ok" id="ss"></div><div class="timer" id="tm" role="timer" aria-label="Sisa waktu">--:--</div><button class="btn btn-primer" id="kumpul">Kumpulkan</button></header>' +
+        var bar = S.pratinjau ? '<div class="pratinjau-bar" role="note">' + ik('mata', 16) + '<span><b>Mode pratinjau guru</b> — tampilan sama dengan yang dilihat siswa. Jawaban tidak disimpan dan tidak memakai token.' + (S.p.acak && (S.p.acak.soal || S.p.acak.opsi) ? ' Untuk siswa, urutan ' + (S.p.acak.soal && S.p.acak.opsi ? 'soal dan opsi' : S.p.acak.soal ? 'soal' : 'opsi') + ' akan diacak.' : '') + (S.p.ac_asli && S.p.ac_asli.aktif ? ' Anti-curang tidak aktif di pratinjau.' : '') + '</span><button class="btn btn-sm btn-garis" id="tutup-pv">Tutup pratinjau</button></div>' : '';
+        el.innerHTML = '<div class="ujian-shell">' + bar + '<header class="ujian-atas"><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + E(S.p.ujian.judul) + '</b><div class="kecil redup">' + E(S.p.ujian.mapel || '') + '</div></div><span class="kanan"></span><span class="pill p-abu sembunyi" id="ac-chip"></span><div class="status-simpan ok" id="ss"></div><div class="timer" id="tm" role="timer" aria-label="Sisa waktu">--:--</div><button class="btn btn-primer" id="kumpul">Kumpulkan</button></header>' +
           '<div class="ujian-isi" id="ui"><section class="kartu" id="soal"><div class="soal-dua" id="sd"><div class="wacana-pane sembunyi" id="wp" tabindex="0" aria-label="Teks bacaan"><div class="wacana-label" id="wp-lab"></div><div class="wacana-teks" id="wp-isi"></div></div><div id="qp" style="min-width:0"></div></div></section><aside><div class="kartu sticky-kanan"><h3 style="margin-bottom:10px">Navigasi soal</h3><div class="nav-soal" id="nav"></div><div class="kecil redup kolom rapat" style="margin-top:14px"><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--primer);vertical-align:middle"></i> Terjawab</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--warn);vertical-align:middle"></i> Ragu-ragu</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;border:1.5px solid var(--garis);vertical-align:middle"></i> Belum dijawab</span></div></div></aside></div></div>';
-        Q('#kumpul').onclick = function () { kumpul(false); }; setStatus('Jawaban akan tersimpan otomatis', 'ok');
+        Q('#kumpul').onclick = function () {
+          var b = belumDijawab();
+          if (b.length) { UI.toast('Masih ada ' + b.length + ' soal belum dijawab (nomor ' + Fmt.rentang(b.map(function (i) { return i + 1; })) + '). Jawab semua soal sebelum mengumpulkan.', 'warn', 6000); return tampilSoal(b[0]); }
+          kumpul(false);
+        };
+        setStatus(S.pratinjau ? 'Pratinjau — jawaban tidak disimpan' : 'Jawaban akan tersimpan otomatis', 'ok');
+        var tp = Q('#tutup-pv'); if (tp) tp.onclick = function () { S.selesai = true; bersih(); Router.go('bank-soal/' + id); };
       }
       function tampilNav() {
         var h = ''; S.p.soal.forEach(function (s, i) { var c = (S.r[s.id] ? 'ragu' : S.j[s.id] ? 'jawab' : '') + (i === S.i ? ' kini' : ''); h += '<button type="button" class="' + c + '" data-i="' + i + '" aria-label="Soal ' + (i + 1) + '">' + (i + 1) + '</button>'; });
-        var n = Q('#nav'); if (!n) return; n.innerHTML = h; QA('button', n).forEach(function (b) { b.onclick = function () { tampilSoal(+b.getAttribute('data-i')); }; });
+        var n = Q('#nav'); if (!n) return; n.innerHTML = h; QA('button', n).forEach(function (b) { b.onclick = function () { tampilSoal(+b.getAttribute('data-i')); }; }); updKumpul();
       }
       // Wacana di kiri, pertanyaan di kanan. Jika soal berikutnya memakai wacana yang sama, panel wacana TIDAK digambar ulang
       // (posisi gulir siswa tetap); hanya pertanyaan yang berganti. Soal tanpa wacana tampil satu layar.
@@ -178,8 +210,14 @@
           (d.tampil ? '<div style="margin:18px 0">' + cincin(d.nilai, 150) + '</div>' : '<div class="banner info" style="margin:18px 0;text-align:left">' + ik('info', 18) + '<div>' + (d.menunggu_koreksi ? 'Jawaban esai Anda akan dikoreksi guru. Nilai akan muncul di menu Hasil.' : 'Nilai akan ditampilkan sesuai pengaturan guru di menu Hasil.') + '</div></div>') +
           '<div class="baris" style="justify-content:center"><a class="btn btn-primer" href="#/hasil">Lihat Hasil</a><a class="btn btn-abu" href="#/dasbor">Ke Dasbor</a></div></div></div>';
       }
+      function selesaiPratinjau(auto) {
+        var b = belumDijawab().length, n = S.p.soal.length; S.selesai = true; bersih();
+        el.innerHTML = '<div class="login-kanan" style="min-height:100vh"><div class="login-kartu tengah"><div style="color:var(--info,#3B82F6)">' + ik('mata', 48) + '</div><h1 style="font-size:24px;margin:10px 0 4px">Pratinjau selesai</h1><p class="redup">' + (auto ? 'Waktu pratinjau habis. ' : '') + 'Di ujian sungguhan, pada tahap ini jawaban siswa dikumpulkan dan dinilai. Pratinjau tidak menyimpan apa pun.</p><p class="kecil redup" style="margin-top:8px">Terjawab ' + (n - b) + ' dari ' + n + ' soal.</p><div class="baris" style="justify-content:center;margin-top:18px"><a class="btn btn-primer" href="#/bank-soal/' + E(id) + '">Kembali ke Bank Soal</a><button class="btn btn-abu" id="ulang-pv">Ulangi pratinjau</button></div></div></div>';
+        Q('#ulang-pv').onclick = function () { location.reload(); };
+      }
       function kumpul(auto) {
         if (S.selesai || S.mengumpulkan) return;
+        if (S.pratinjau) { if (auto) return selesaiPratinjau(true); return UI.konfirm('Kumpulkan ujian?', 'Ini pratinjau: siswa akan melihat konfirmasi seperti ini sebelum mengumpulkan. Jawaban pratinjau tidak disimpan.', 'Selesai pratinjau').then(function (y) { if (y) selesaiPratinjau(false); }); }
         var belum = S.p.soal.filter(function (s) { return !S.j[s.id]; }).length, ragu = S.p.soal.filter(function (s) { return S.r[s.id]; }).length, n = S.p.soal.length;
         var tanya = auto ? Promise.resolve(true) : UI.konfirm('Kumpulkan ujian?', 'Terjawab <b>' + (n - belum) + '</b> dari ' + n + ' soal' + (belum ? ', <b>' + belum + '</b> belum dijawab' : '') + (ragu ? ', ' + ragu + ' ditandai ragu-ragu' : '') + '. Setelah dikumpulkan, jawaban tidak dapat diubah.', 'Kumpulkan sekarang');
         tanya.then(function (y) {
@@ -256,35 +294,18 @@
       function fsBerubah() { if (!S.ac || !S.ac.aktif || S.selesai || S.blok) return; if (S.gerbang) { if (FS.aktif()) { tutupTirai(); tick(); } return; } if (S.ac.fullscreen && S.fsOk && !FS.aktif()) lapor('keluar_fullscreen'); }
       function jendelaBlur() { if (!S.ac || !S.ac.aktif || !S.ac.tab || S.selesai || S.blok || S.gerbang || S.tahan) return; setTimeout(function () { if (!document.hidden && !document.hasFocus()) lapor('jendela_blur'); }, 500); }
       function cegah(e) { if (!S.selesai) e.preventDefault(); }
+      // Diblokir: tutup layar ujian dan kembali ke Ujian Saya. Di sana status diperiksa otomatis; siswa melanjutkan setelah guru membuka blokir.
       function tampilBlokir() {
         S.blok = true; S.gerbang = false; S.tahan = false; FS.keluar();
-        tirai('<div class="ac-kartu"><div class="ac-ikon blok">' + ik('gembok', 40) + '</div><h2>Ujian Anda diblokir</h2><p>' + E((S.p && S.p.pesan_blokir) || 'Akses ujian diblokir karena pelanggaran aturan ujian. Hubungi guru atau pengawas untuk membukanya kembali. Waktu ujian tetap berjalan.') + '</p><div class="ac-hitung">Pelanggaran <b>' + S.v + '</b> dari <b>' + (S.ac ? S.ac.maks : '') + '</b></div><div class="ac-waktu">Sisa waktu ujian <b id="bk-sisa">--:--</b></div><div class="kecil redup" id="bk-info">Status diperiksa otomatis setiap beberapa detik.</div><div class="baris" style="justify-content:center;margin-top:14px"><button class="btn btn-abu" id="bk-cek">Periksa sekarang</button></div></div>');
-        Q('#bk-cek').onclick = cekBlokir;
-        if (!S.blokTimer) { S.blokTimer = setInterval(cekBlokir, 6000); timers.push(S.blokTimer); }
-        tick();
+        try { sessionStorage.setItem('edu_blokir', JSON.stringify({ id: id, judul: S.p && S.p.ujian ? S.p.ujian.judul : '' })); } catch (e) { }
+        S.selesai = true; bersih(); delete window.__paketUjian;
+        UI.toast('Ujian diblokir karena batas pelanggaran tercapai. Tunggu guru membuka blokir.', 'warn', 8000);
+        Router.go('ujian-saya');
       }
-      function cekBlokir() {
-        if (S.selesai || !S.blok) return;
-        API.panggil('ujian.cek', { id_ujian: id }, { tanpaUlang: true, timeout: 12000 }).then(function (r) {
-          var st = r.data.status;
-          if (st === 'BERJALAN') return pulihkan();
-          if (st === 'SELESAI') return tampilHasil({ tampil: false, menunggu_koreksi: false });
-        }, function () { var i = Q('#bk-info'); if (i) i.textContent = 'Tidak dapat menghubungi server. Mencoba lagi…'; });
-      }
-      function pulihkan() {
-        if (S.memulihkan) return; S.memulihkan = true;
-        API.panggil('ujian.soal', { id_ujian: id }, { tanpaUlang: true, timeout: 30000 }).then(function (r) {
-          S.memulihkan = false; var p = r.data; if (p.terblokir) return;
-          clearInterval(S.blokTimer); S.blokTimer = null;
-          S.p = p; S.offset = p.now - Date.now(); S.j = Object.assign({}, p.jawaban); S.r = Object.assign({}, p.ragu); S.v = p.pelanggaran || 0; S.blok = false; S.ac = p.ac || S.ac;
-          tutupTirai(); updChip(); tampilSoal(Math.min(S.i, p.soal.length - 1)); tampilNav(); tick();
-          if (S.ac.aktif && S.ac.fullscreen && S.fsOk && !FS.aktif()) tampilGerbang(); else UI.toast('Guru telah membuka blokir. Silakan lanjutkan ujian.', 'ok', 6000);
-        }, function (e) { S.memulihkan = false; if (e.code === 'WAKTU_HABIS' || e.code === 'SELESAI') tampilHasil({ tampil: false, menunggu_koreksi: false }); });
-      }
-      var p = window.__paketUjian && window.__paketUjian.ujian && window.__paketUjian.ujian.id === id ? window.__paketUjian : null;
+      var p = !PRATINJAU && window.__paketUjian && window.__paketUjian.ujian && window.__paketUjian.ujian.id === id ? window.__paketUjian : null;
       if (p) return mulaiDengan(p);
       el.innerHTML = '<div style="padding:40px;max-width:700px;margin:auto">' + UI.skel(4, 50) + '</div>';
-      API.panggil('ujian.soal', { id_ujian: id }, { tanpaUlang: true, timeout: 30000 }).then(function (r) { if (ctx.hidup()) mulaiDengan(r.data); }, function (e) { if (ctx.hidup()) galatAwal(e); });
+      API.panggil(PRATINJAU ? 'ujian.pratinjau' : 'ujian.soal', { id_ujian: id }, { tanpaUlang: true, timeout: 30000 }).then(function (r) { if (ctx.hidup()) mulaiDengan(r.data); }, function (e) { if (ctx.hidup()) galatAwal(e); });
     }
   };
 })();
