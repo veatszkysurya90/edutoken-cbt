@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-admin'] = '1.6.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-admin'] = '1.7.0';
 /* pages-admin.js — Sekolah, Pengguna, Paket Token, Transaksi, Pembayaran, Distribusi, Jadwal, Blast WA. */
 (function () {
   'use strict';
@@ -31,11 +31,32 @@
           UI.tombol(this, function () { return API.tulis('sekolah.simpan', p).then(function () { d.tutup(); UI.toast('Sekolah disimpan.', 'ok'); muat(); }); }).catch(function (er) { if (er.fields) Form.galat(f, er.fields); UI.galat(er); });
         };
       }
-      function muat() {
+      // Hapus sekolah: wajib mengetik nama sekolah (tindakan besar & tidak bisa dibatalkan dari aplikasi)
+      function hapusSekolah(r) {
+        var pr = UI.modal({ judul: 'Hapus sekolah "' + r.nama + '"?', ok: 'Hapus sekolah', bahaya: true, isi:
+          '<p>Tindakan ini <b>tidak dapat dibatalkan</b> dari aplikasi. Yang akan terjadi:</p><ul class="daftar-lewat" style="margin:8px 0 12px">' +
+          '<li><b>' + Fmt.angka(r.jml_siswa) + ' siswa, ' + Fmt.angka(r.jml_guru) + ' guru, dan akun admin sekolah</b> dihapus dan tidak bisa masuk lagi</li>' +
+          '<li><b>' + Fmt.angka(r.saldo_token) + ' token</b> yang belum terpakai hangus (tidak dikembalikan)</li>' +
+          '<li>Paket ujian sekolah ini beserta nilainya hilang dari rekap</li>' +
+          '<li>Riwayat transaksi tetap tersimpan di menu Transaksi untuk laporan keuangan</li></ul>' +
+          '<div class="field"><label for="konf-nama">Ketik <b>' + E(r.nama) + '</b> untuk mengonfirmasi</label><input class="input" id="konf-nama" autocomplete="off" spellcheck="false"></div>' });
+        var inp = Q('.modal #konf-nama'), ok = Q('.modal [data-o]'), nilai = '';
+        function cocok() { return nilai.trim().toLowerCase() === String(r.nama).trim().toLowerCase(); }
+        ok.disabled = true; inp.focus();
+        inp.oninput = function () { nilai = inp.value; ok.disabled = !cocok(); };
+        inp.onkeydown = function (e) { if (e.key === 'Enter' && cocok()) ok.click(); };
+        pr.then(function (y) {
+          if (!y || !cocok()) return;
+          API.tulis('sekolah.hapus', { id: r.id, konfirmasi: nilai }).then(function (h) {
+            UI.toast('Sekolah "' + h.nama + '" dihapus: ' + h.akun + ' akun dihapus, ' + h.token + ' token hangus.', 'ok', 6000); muat(true);
+          }).catch(UI.galat);
+        });
+      }
+      function muat(fresh) {
         Data.baca('sekolah.list', {}, function (list) {
           if (!ctx.hidup()) return;
-          tabel = Tabel(Q('#tb'), { baris: list, caripH: 'Cari sekolah…', kolom: [{ k: 'nama', label: 'Sekolah', urut: 1, render: function (r) { return '<div class="tebal">' + E(r.nama) + '</div><div class="kecil redup mono">' + E(r.kode) + '</div>'; } }, { k: 'admin', label: 'Admin', render: function (r) { return E(r.admin || '—'); } }, { k: 'jml_siswa', label: 'Siswa', urut: 1 }, { k: 'jml_guru', label: 'Guru', urut: 1 }, { k: 'saldo_token', label: 'Saldo token', urut: 1 }, { k: 'aktif', label: 'Status', render: function (r) { return pill(r.aktif ? 'AKTIF' : 'NONAKTIF'); } }], aksi: function () { return '<button class="btn btn-hantu btn-ikon" data-act="edit" aria-label="Ubah">' + ik('edit', 16) + '</button>'; }, onAksi: function (a, r) { buka(r); }, kosong: UI.kosong('Belum ada sekolah', 'Tambahkan sekolah pertama Anda.', '<p style="margin-top:12px"><button class="btn btn-primer" id="t2">Tambah Sekolah</button></p>'), sesudah: function (e) { var t = Q('#t2', e); if (t) t.onclick = function () { buka(); }; } });
-        }).catch(function (e) { if (ctx.hidup()) Q('#tb').innerHTML = UI.banner('err', E(e.message)); });
+          tabel = Tabel(Q('#tb'), { baris: list, caripH: 'Cari sekolah…', kolom: [{ k: 'nama', label: 'Sekolah', urut: 1, render: function (r) { return '<div class="tebal">' + E(r.nama) + '</div><div class="kecil redup mono">' + E(r.kode) + '</div>'; } }, { k: 'admin', label: 'Admin', render: function (r) { return E(r.admin || '—'); } }, { k: 'jml_siswa', label: 'Siswa', urut: 1 }, { k: 'jml_guru', label: 'Guru', urut: 1 }, { k: 'saldo_token', label: 'Saldo token', urut: 1 }, { k: 'aktif', label: 'Status', render: function (r) { return pill(r.aktif ? 'AKTIF' : 'NONAKTIF'); } }], aksi: function (r) { return '<span class="baris rapat" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn btn-hantu btn-ikon" data-act="edit" aria-label="Ubah ' + E(r.nama) + '" title="Ubah">' + ik('edit', 16) + '</button><button class="btn btn-hantu btn-ikon btn-merah" data-act="hapus" aria-label="Hapus ' + E(r.nama) + '" title="Hapus sekolah">' + ik('hapus', 16) + '</button></span>'; }, onAksi: function (a, r) { if (a === 'hapus') hapusSekolah(r); else buka(r); }, kosong: UI.kosong('Belum ada sekolah', 'Tambahkan sekolah pertama Anda.', '<p style="margin-top:12px"><button class="btn btn-primer" id="t2">Tambah Sekolah</button></p>'), sesudah: function (e) { var t = Q('#t2', e); if (t) t.onclick = function () { buka(); }; } });
+        }, { fresh: fresh }).catch(function (e) { if (ctx.hidup()) Q('#tb').innerHTML = UI.banner('err', E(e.message)); });
       }
       Q('#tambah').onclick = function () { buka(); }; muat();
     }

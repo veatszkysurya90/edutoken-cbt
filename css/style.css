@@ -247,3 +247,25 @@ th.cek input,td.cek input{width:17px;height:17px;accent-color:var(--primer);curs
 .kotak-stok{border:1px solid var(--garis);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--latar)}
 /* pratinjau beranda saat sudah masuk */
 .lp-pratinjau{background:#FEF3C7;color:#92400E;text-align:center;font-size:13px;padding:8px 12px}.lp-pratinjau a{color:#92400E;font-weight:600;margin:0 4px}
+
+/* v1.7 — Wacana: kiri wacana (gulir sendiri, tetap saat lanjut soal), kanan pertanyaan */
+@media(min-width:901px){.ujian-isi.ada-wacana{max-width:1640px;grid-template-columns:minmax(0,1fr) 240px}}
+.soal-dua.ada{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}
+.wacana-pane{position:sticky;top:84px;max-height:calc(100vh - 128px);overflow-y:auto;padding-right:22px;margin-right:22px;border-right:1px solid var(--garis);overscroll-behavior:contain}
+.wacana-pane:focus-visible{outline:2px solid var(--primer);outline-offset:4px;border-radius:6px}
+.wacana-label{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14px;color:var(--primer-tua);background:var(--primer-muda);border-radius:10px;padding:8px 12px;margin-bottom:14px;position:sticky;top:0;z-index:1}
+.wacana-teks{font-size:15.5px;line-height:1.75;color:var(--teks)}.wacana-teks p{margin:0 0 12px}
+@media(max-width:900px){.soal-dua.ada{grid-template-columns:1fr}.wacana-pane{position:static;max-height:42vh;padding:0 4px 14px 0;margin:0 0 16px;border-right:0;border-bottom:1px solid var(--garis)}}
+/* editor guru */
+.wacana-field{background:var(--latar);border:1px dashed var(--garis);border-radius:12px;padding:12px;margin-bottom:14px}
+.wacana-pv{border:1px solid var(--garis);border-radius:12px;padding:10px 12px;margin:10px 0 14px;background:#FFFCFB}.wacana-pv .wacana-label{position:static;margin-bottom:8px}
+.wacana-pv-isi{max-height:240px;overflow-y:auto;font-size:14px;line-height:1.65}.wacana-pv-besar{max-height:none;border:1px solid var(--garis);border-radius:12px;padding:14px;margin-top:6px;min-height:80px}
+.no-soal button.dlm-wacana{border-left:4px solid var(--wc,#94A3B8)}
+.tag-w{display:inline-block;font-size:11px;font-weight:700;line-height:1;padding:3px 6px;border-radius:6px;background:var(--wc,#94A3B8);color:#fff}
+.w0{--wc:#2563EB}.w1{--wc:#0F9D8A}.w2{--wc:#9333EA}.w3{--wc:#D97706}.w4{--wc:#DB2777}.w5{--wc:#4B5563}
+.wacana-list{display:flex;flex-direction:column;gap:8px}.wacana-item{display:flex;flex-direction:column;align-items:stretch;border:1px solid var(--garis);border-left:4px solid var(--wc);border-radius:10px;overflow:hidden}
+.wacana-buka{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:none;border:0;padding:8px 10px;cursor:pointer;width:100%}.wacana-buka:hover{background:var(--latar)}.wacana-buka small{color:var(--teks2);font-size:12px}
+.wacana-nama{font-weight:600;font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.wacana-item [data-wsoal]{border-top:1px solid var(--garis);border-radius:0;justify-content:flex-start;padding:6px 10px;font-size:12.5px;width:100%}
+.wacana-lipat{border:1px solid var(--garis);border-radius:10px;padding:8px 12px;margin:8px 0;background:#FFFCFB}.wacana-lipat summary{cursor:pointer;font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}.wacana-lipat .wacana-pv-isi{margin-top:8px;max-height:320px}
+@media(max-width:1180px){.wacana-list{flex-direction:row;overflow-x:auto}.wacana-item{min-width:220px}}

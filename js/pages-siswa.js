@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-siswa'] = '1.6.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-siswa'] = '1.7.0';
 /* pages-siswa.js — Ujian Saya, layar pengerjaan ujian (mode fokus), Hasil. */
 (function () {
   'use strict';
@@ -132,16 +132,29 @@
       var simpanTunda = debounce(simpan, 2500);
       function ubah() { S.dirty = true; lokalSimpan(); simpanTunda(); tampilNav(); }
       function gambarKerangka() {
+        S.wKini = '';
         el.innerHTML = '<div class="ujian-shell"><header class="ujian-atas"><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + E(S.p.ujian.judul) + '</b><div class="kecil redup">' + E(S.p.ujian.mapel || '') + '</div></div><span class="kanan"></span><span class="pill p-abu sembunyi" id="ac-chip"></span><div class="status-simpan ok" id="ss"></div><div class="timer" id="tm" role="timer" aria-label="Sisa waktu">--:--</div><button class="btn btn-primer" id="kumpul">Kumpulkan</button></header>' +
-          '<div class="ujian-isi"><section class="kartu" id="soal"></section><aside><div class="kartu sticky-kanan"><h3 style="margin-bottom:10px">Navigasi soal</h3><div class="nav-soal" id="nav"></div><div class="kecil redup kolom rapat" style="margin-top:14px"><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--primer);vertical-align:middle"></i> Terjawab</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--warn);vertical-align:middle"></i> Ragu-ragu</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;border:1.5px solid var(--garis);vertical-align:middle"></i> Belum dijawab</span></div></div></aside></div></div>';
+          '<div class="ujian-isi" id="ui"><section class="kartu" id="soal"><div class="soal-dua" id="sd"><div class="wacana-pane sembunyi" id="wp" tabindex="0" aria-label="Teks bacaan"><div class="wacana-label" id="wp-lab"></div><div class="wacana-teks" id="wp-isi"></div></div><div id="qp" style="min-width:0"></div></div></section><aside><div class="kartu sticky-kanan"><h3 style="margin-bottom:10px">Navigasi soal</h3><div class="nav-soal" id="nav"></div><div class="kecil redup kolom rapat" style="margin-top:14px"><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--primer);vertical-align:middle"></i> Terjawab</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--warn);vertical-align:middle"></i> Ragu-ragu</span><span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;border:1.5px solid var(--garis);vertical-align:middle"></i> Belum dijawab</span></div></div></aside></div></div>';
         Q('#kumpul').onclick = function () { kumpul(false); }; setStatus('Jawaban akan tersimpan otomatis', 'ok');
       }
       function tampilNav() {
         var h = ''; S.p.soal.forEach(function (s, i) { var c = (S.r[s.id] ? 'ragu' : S.j[s.id] ? 'jawab' : '') + (i === S.i ? ' kini' : ''); h += '<button type="button" class="' + c + '" data-i="' + i + '" aria-label="Soal ' + (i + 1) + '">' + (i + 1) + '</button>'; });
         var n = Q('#nav'); if (!n) return; n.innerHTML = h; QA('button', n).forEach(function (b) { b.onclick = function () { tampilSoal(+b.getAttribute('data-i')); }; });
       }
+      // Wacana di kiri, pertanyaan di kanan. Jika soal berikutnya memakai wacana yang sama, panel wacana TIDAK digambar ulang
+      // (posisi gulir siswa tetap); hanya pertanyaan yang berganti. Soal tanpa wacana tampil satu layar.
+      function tampilWacana(s) {
+        var w = s.w && S.p.wacana && S.p.wacana[s.w] ? s.w : '', wp = Q('#wp'), ada = !!w;
+        Q('#sd').classList.toggle('ada', ada); Q('#ui').classList.toggle('ada-wacana', ada); wp.classList.toggle('sembunyi', !ada);
+        if (!ada) { S.wKini = ''; return; }
+        if (S.wKini === w) return;
+        var no = []; S.p.soal.forEach(function (x, k) { if (x.w === w) no.push(k + 1); });
+        Q('#wp-lab').innerHTML = ik('buku', 16) + '<span>Teks untuk soal nomor ' + E(Fmt.rentang(no)) + '</span>';
+        EM.isi(Q('#wp-isi'), S.p.wacana[w].isi); wp.scrollTop = 0; S.wKini = w;
+      }
       function tampilSoal(i) {
-        S.i = Math.max(0, Math.min(S.p.soal.length - 1, i)); var s = S.p.soal[S.i], box = Q('#soal'), n = S.p.soal.length;
+        S.i = Math.max(0, Math.min(S.p.soal.length - 1, i)); var s = S.p.soal[S.i], box = Q('#qp'), n = S.p.soal.length;
+        tampilWacana(s);
         var h = '<div class="baris" style="justify-content:space-between;margin-bottom:12px"><b>Soal ' + (S.i + 1) + ' <span class="redup" style="font-weight:500">dari ' + n + '</span></b><span class="pill p-abu">' + Fmt.angka(s.bobot) + ' poin</span></div><div id="q" style="font-size:16px"></div>';
         if (s.tipe === 'PG') s.opsi.forEach(function (o) { h += '<button type="button" class="opsi-ujian' + (S.j[s.id] === o.k ? ' pilih' : '') + '" data-k="' + E(o.k) + '" aria-pressed="' + (S.j[s.id] === o.k) + '"><span class="huruf">' + E(o.l) + '</span><div style="flex:1;min-width:0" data-o="' + E(o.k) + '"></div></button>'; });
         else h += '<div class="field" style="margin-top:14px"><label for="es">Jawaban Anda</label><textarea class="input" id="es" rows="9" maxlength="5000" placeholder="Tulis jawaban Anda di sini…">' + E(S.j[s.id] || '') + '</textarea><div class="bantuan" id="cnt">' + (S.j[s.id] || '').length + ' / 5000 karakter</div></div>';

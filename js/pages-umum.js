@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-umum'] = '1.6.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-umum'] = '1.7.0';
 /* pages-umum.js — Masuk/Daftar, Verifikasi dokumen, Dasbor, Rekap hasil, Pengaturan, Beli token. */
 (function () {
   'use strict';

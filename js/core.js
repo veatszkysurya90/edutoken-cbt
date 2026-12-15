@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['core'] = '1.6.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['core'] = '1.7.0';
 /* core.js — klien API, cache SWR, UI kit, router, shell. Tanpa framework. */
 (function () {
   'use strict';
@@ -11,7 +11,7 @@
   W.E = E; W.Q = Q; W.QA = QA; W.jeda = jeda; W.debounce = debounce;
 
   // ───────── Pemeriksa versi berkas: mendeteksi unggahan GitHub / deploy Apps Script yang belum lengkap ─────────
-  var EDU_VERSI = '1.6.0', BERKAS_WAJIB = ['core', 'edumark', 'pages-umum', 'pages-admin', 'pages-guru', 'pages-siswa'];
+  var EDU_VERSI = '1.7.0', BERKAS_WAJIB = ['core', 'edumark', 'pages-umum', 'pages-admin', 'pages-guru', 'pages-siswa'];
   function mm(v) { return String(v || '').split('.').slice(0, 2).join('.'); }
   W.EDU_VERSI = EDU_VERSI;
   W.cekVersi = function () {
@@ -21,6 +21,7 @@
 
   // ───────── Ikon (gaya garis, 24px) ─────────
   var IK = {
+    buku: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
     dasbor: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
@@ -62,6 +63,12 @@
     tglSaja: function (ms) { return ms ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(Number(ms))) : '—'; },
     jam: function (ms) { return ms ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(Number(ms))).replace('.', ':') : ''; },
     angka: function (n) { return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(n) || 0); },
+    // [1,2,3,4] → "1 s.d. 4"; [1,2,5] → "1 dan 2, 5"; dipakai untuk label "Teks untuk soal nomor …"
+    rentang: function (nums) {
+      var a = nums.slice().sort(function (x, y) { return x - y; }), seg = [], i = 0;
+      while (i < a.length) { var j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; seg.push(j === i ? String(a[i]) : j === i + 1 ? a[i] + ' dan ' + a[j] : a[i] + ' s.d. ' + a[j]); i = j + 1; }
+      return seg.join(', ');
+    },
     inisial: function (n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); },
     keInput: function (ms) { if (!ms) return ''; var d = new Date(Number(ms) + 7 * 3600e3); return d.toISOString().slice(0, 16); },      // WIB → value datetime-local
     dariInput: function (v) { return v ? Date.parse(v + ':00+07:00') : 0; },

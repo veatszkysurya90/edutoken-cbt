@@ -1,4 +1,4 @@
-(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-guru'] = '1.6.0';
+(window.EDU_BERKAS = window.EDU_BERKAS || {})['pages-guru'] = '1.7.0';
 /* pages-guru.js — Paket Ujian, Bank Soal (editor LaTeX/tabel/gambar + pratinjau), Koreksi Esai. */
 (function () {
   'use strict';
@@ -101,8 +101,13 @@
   }
   function editorSoal(el, ctx, idUjian) {
     var data = null, sel = -1, f = null, kotor = false, terkunci = false;
-    function kosongForm() { return { id: '', tipe: 'PG', pertanyaan: '', jumlah_opsi: 4, opsi: { A: '', B: '', C: '', D: '', E: '' }, kunci: '', bobot: 2, pedoman: '' }; }
-    function dariSoal(s) { var o = { A: '', B: '', C: '', D: '', E: '' }; Object.keys(s.opsi || {}).forEach(function (k) { o[k] = s.opsi[k]; }); return { id: s.id, tipe: s.tipe, pertanyaan: s.pertanyaan, jumlah_opsi: s.jumlah_opsi || 4, opsi: o, kunci: s.tipe === 'PG' ? s.kunci : '', bobot: s.bobot, pedoman: s.tipe === 'ESAI' ? s.kunci : '' }; }
+    function kosongForm(idW) { return { id: '', tipe: 'PG', pertanyaan: '', jumlah_opsi: 4, opsi: { A: '', B: '', C: '', D: '', E: '' }, kunci: '', bobot: 2, pedoman: '', id_wacana: idW || '' }; }
+    function dariSoal(s) { var o = { A: '', B: '', C: '', D: '', E: '' }; Object.keys(s.opsi || {}).forEach(function (k) { o[k] = s.opsi[k]; }); return { id: s.id, tipe: s.tipe, pertanyaan: s.pertanyaan, jumlah_opsi: s.jumlah_opsi || 4, opsi: o, kunci: s.tipe === 'PG' ? s.kunci : '', bobot: s.bobot, pedoman: s.tipe === 'ESAI' ? s.kunci : '', id_wacana: s.id_wacana || '' }; }
+    // ── Wacana ──
+    function wacanaDari(id) { return (data.wacana || []).filter(function (w) { return w.id === id; })[0] || null; }
+    function noWacana(id) { var n = []; data.soal.forEach(function (s, i) { if (s.id_wacana === id) n.push(i + 1); }); return n; }
+    function labelWacana(id) { var n = noWacana(id); if (f && f.id_wacana === id && !f.id) n.push(data.soal.length + 1); return n.length ? 'Teks untuk soal nomor ' + Fmt.rentang(n) : 'Belum dipakai soal mana pun'; }
+    function idxWacana(id) { return (data.wacana || []).map(function (w) { return w.id; }).indexOf(id); }
     function ambilDom() {
       if (!Q('#ed')) return;
       var q = Q('#q'); if (q) f.pertanyaan = q.value;
@@ -112,21 +117,30 @@
     }
     function pratinjau() {
       var pv = Q('#pv'); if (!pv) return;
-      var h = '<div class="kartu-judul"><h3>Pratinjau siswa</h3><span class="pill p-abu">' + (f.tipe === 'PG' ? 'Pilihan ganda' : 'Esai') + ' • ' + Fmt.angka(f.bobot || 0) + ' poin</span></div><div id="pq">' + EM.render(f.pertanyaan || '*Pertanyaan akan tampil di sini*') + '</div>';
+      var w = f.id_wacana ? wacanaDari(f.id_wacana) : null;
+      var h = '<div class="kartu-judul"><h3>Pratinjau siswa</h3><span class="pill p-abu">' + (f.tipe === 'PG' ? 'Pilihan ganda' : 'Esai') + ' • ' + Fmt.angka(f.bobot || 0) + ' poin</span></div>' +
+        (w ? '<div class="wacana-pv"><div class="wacana-label">' + ik('buku', 14) + ' ' + E(labelWacana(w.id)) + '</div><div class="wacana-pv-isi" id="pw"></div><div class="kecil redup" style="margin-top:6px">Di layar siswa, wacana tampil di kiri dan pertanyaan di kanan.</div></div>' : '') + '<div id="pq">' + EM.render(f.pertanyaan || '*Pertanyaan akan tampil di sini*') + '</div>';
       if (f.tipe === 'PG') for (var i = 0; i < f.jumlah_opsi; i++) { var hr = HURUF[i]; h += '<div class="opsi-ujian' + (f.kunci === hr ? ' pilih' : '') + '" style="cursor:default"><span class="huruf">' + hr + '</span><div style="flex:1;min-width:0">' + EM.render(f.opsi[hr] || '…') + '</div>' + (f.kunci === hr ? '<span class="pill p-ok">Kunci</span>' : '') + '</div>'; }
       else h += '<div class="input" style="margin-top:12px;min-height:90px;color:var(--teks2)">Siswa menulis jawaban esai di sini…</div>' + (f.pedoman ? '<div class="banner info" style="margin-top:12px">' + ik('info', 18) + '<div><b>Pedoman jawaban (hanya guru)</b><br>' + E(f.pedoman) + '</div></div>' : '');
-      pv.innerHTML = h; EM.pasang(pv);
+      pv.innerHTML = h; if (w) Q('#pw', pv).innerHTML = EM.render(w.isi); EM.pasang(pv);
     }
     var pvTunda = debounce(function () { ambilDom(); pratinjau(); }, 180);
     function gambarDaftar() {
       var h = '';
-      data.soal.forEach(function (s, i) { h += '<button type="button" data-i="' + i + '" class="' + (i === sel ? 'aktif' : '') + '"><b>' + (i + 1) + '</b><span class="kecil">' + (s.tipe === 'PG' ? 'PG' : 'Esai') + '</span><small>' + Fmt.angka(s.bobot) + ' poin</small></button>'; });
+      data.soal.forEach(function (s, i) { var wi = s.id_wacana ? idxWacana(s.id_wacana) : -1; h += '<button type="button" data-i="' + i + '" class="' + (i === sel ? 'aktif' : '') + (wi >= 0 ? ' dlm-wacana w' + (wi % 6) : '') + '"><b>' + (i + 1) + '</b><span class="kecil">' + (s.tipe === 'PG' ? 'PG' : 'Esai') + '</span>' + (wi >= 0 ? '<span class="tag-w" title="' + E(wacanaDari(s.id_wacana).judul) + '">W' + (wi + 1) + '</span>' : '') + '<small>' + Fmt.angka(s.bobot) + ' poin</small></button>'; });
       Q('#ns').innerHTML = h || '<div class="kecil redup" style="padding:6px">Belum ada soal.</div>';
       QA('#ns button').forEach(function (b) { b.onclick = function () { pindah(+b.getAttribute('data-i')); }; });
+      var wl = '';
+      (data.wacana || []).forEach(function (w, i) { var n = noWacana(w.id); wl += '<div class="wacana-item w' + (i % 6) + '"><button type="button" class="wacana-buka" data-w="' + E(w.id) + '"><span class="tag-w">W' + (i + 1) + '</span><span class="wacana-nama" title="' + E(w.judul) + '">' + E(w.judul) + '</span><small>' + (n.length ? 'Soal ' + E(Fmt.rentang(n)) : 'Belum ada soal') + '</small></button>' + (terkunci ? '' : '<button type="button" class="btn btn-hantu btn-sm" data-wsoal="' + E(w.id) + '" title="Tambah soal untuk wacana ini">' + ik('plus', 14) + ' Tambah soal</button>') + '</div>'; });
+      Q('#wl').innerHTML = wl || '<div class="kecil redup" style="padding:2px 6px">Belum ada wacana. Wacana dipakai bila beberapa soal membaca teks yang sama.</div>';
+      QA('#wl [data-w]').forEach(function (b) { b.onclick = function () { bukaWacana(wacanaDari(b.getAttribute('data-w'))); }; });
+      QA('#wl [data-wsoal]').forEach(function (b) { b.onclick = function () { pindah(-1, b.getAttribute('data-wsoal')); }; });
     }
     function gambarEditor() {
       var h = '';
       if (!terkunci) h += '<div class="baris" style="justify-content:space-between;margin-bottom:12px"><div class="seg" id="seg"><button type="button" data-t="PG" class="' + (f.tipe === 'PG' ? 'aktif' : '') + '">Pilihan Ganda</button><button type="button" data-t="ESAI" class="' + (f.tipe === 'ESAI' ? 'aktif' : '') + '">Esai</button></div><span class="kecil redup">' + (f.id ? 'Soal ' + (sel + 1) + ' dari ' + data.soal.length : 'Soal baru') + '</span></div>';
+      var opsiW = (data.wacana || []).map(function (w, i) { var n = noWacana(w.id); return '<option value="' + E(w.id) + '"' + (f.id_wacana === w.id ? ' selected' : '') + '>W' + (i + 1) + ' · ' + E(w.judul) + (n.length ? ' (soal ' + E(Fmt.rentang(n)) + ')' : '') + '</option>'; }).join('');
+      h += '<div class="field wacana-field"><label for="wsel">' + ik('buku', 15) + ' Wacana / teks bacaan <span class="kecil redup" style="font-weight:500">(opsional)</span></label><div class="baris rapat" style="flex-wrap:nowrap"><select class="input" id="wsel" style="flex:1;min-width:0"><option value="">Tanpa wacana (soal tampil satu layar)</option>' + opsiW + (terkunci ? '' : '<option value="__baru">+ Buat wacana baru…</option>') + '</select>' + (f.id_wacana && wacanaDari(f.id_wacana) ? '<button type="button" class="btn btn-garis btn-sm" id="wubah" style="white-space:nowrap">' + ik('edit', 14) + ' Ubah</button>' : '') + '</div><div class="bantuan">' + (f.id_wacana ? 'Siswa melihat wacana di kiri layar dan pertanyaan di kanan. Wacana tetap di tempat saat siswa lanjut ke soal berikutnya yang memakai wacana yang sama.' : 'Pilih wacana bila soal ini membaca teks yang sama dengan soal lain. Soal-soal satu wacana selalu tampil berurutan.') + '</div></div>';
       h += '<div class="field"><label for="q">Pertanyaan <span style="color:var(--primer)">*</span></label>' + toolbar() + '<textarea class="input" id="q" rows="5" placeholder="Tulis soal. Rumus: $x^2+y^2=r^2$ • Gambar: tombol Gambar • Tabel: tombol Tabel">' + E(f.pertanyaan) + '</textarea></div>';
       if (f.tipe === 'PG') {
         h += '<div class="baris" style="justify-content:space-between;margin:14px 0 4px"><b>Opsi jawaban</b><span class="kecil redup">Pilih bulatan hijau untuk menandai kunci</span></div>';
@@ -136,7 +150,7 @@
       h += '<div class="form-grid" style="margin-top:14px"><div class="field"><label for="bobot">Bobot (poin)</label><input class="input" id="bobot" type="number" min="0.5" max="100" step="0.5" value="' + E(f.bobot) + '"></div></div>';
       if (!terkunci) h += '<div class="baris" style="margin-top:16px;border-top:1px solid var(--garis);padding-top:14px"><button class="btn btn-primer" id="simpan">' + ik('cek', 16) + ' Simpan soal</button>' + (f.id ? '<button class="btn btn-abu" id="dup">' + ik('salin', 16) + ' Duplikat</button><button class="btn btn-hantu btn-sm" id="naik" aria-label="Naikkan">↑</button><button class="btn btn-hantu btn-sm" id="turun" aria-label="Turunkan">↓</button><span class="kanan"></span><button class="btn btn-hantu" id="hapus" style="color:var(--bahaya)">' + ik('hapus', 16) + ' Hapus</button>' : '') + '</div>';
       Q('#ed').innerHTML = h;
-      if (terkunci) QA('#ed textarea,#ed input,#ed button.btn').forEach(function (x) { x.disabled = true; });
+      if (terkunci) QA('#ed textarea,#ed input,#ed select,#ed button.btn').forEach(function (x) { x.disabled = x.id === 'wubah' ? false : true; });
       pasang(); pratinjau();
     }
     function pasang() {
@@ -151,9 +165,22 @@
       var p = Q('#plus-opsi'); if (p) p.onclick = function () { ambilDom(); f.jumlah_opsi++; kotor = true; gambarEditor(); };
       var m = Q('#min-opsi'); if (m) m.onclick = function () { ambilDom(); if (f.kunci === HURUF[f.jumlah_opsi - 1]) f.kunci = ''; f.jumlah_opsi--; kotor = true; gambarEditor(); };
       var sv = Q('#simpan'); if (sv) sv.onclick = function () { simpan(this); };
+      var ws = Q('#wsel'); if (ws) ws.onchange = function () { ambilDom(); if (ws.value === '__baru') { ws.value = f.id_wacana; return bukaWacana(null); } f.id_wacana = ws.value; kotor = true; gambarEditor(); };
+      var wu = Q('#wubah'); if (wu) wu.onclick = function () { ambilDom(); bukaWacana(wacanaDari(f.id_wacana)); };
       var d = Q('#dup'); if (d) d.onclick = function () { UI.tombol(this, function () { return API.tulis('soal.duplikat', { id: f.id }).then(function (r) { UI.toast('Soal diduplikat.', 'ok'); return muat(r.id); }); }).catch(UI.galat); };
       var h = Q('#hapus'); if (h) h.onclick = function () { UI.konfirm('Hapus soal ini?', 'Soal nomor ' + (sel + 1) + ' akan dihapus dari paket ujian.', 'Hapus', true).then(function (y) { if (y) API.tulis('soal.hapus', { id: f.id }).then(function () { UI.toast('Soal dihapus.', 'ok'); kotor = false; return muat(); }, UI.galat); }); };
-      function geser(arah) { var ids = data.soal.map(function (s) { return s.id; }), i = ids.indexOf(f.id), j = i + arah; if (j < 0 || j >= ids.length) return; var t = ids[i]; ids[i] = ids[j]; ids[j] = t; API.tulis('soal.urut', { id_ujian: idUjian, ids: ids }).then(function () { return muat(f.id); }, UI.galat); }
+      // Geser naik/turun. Soal satu wacana selalu berkelompok: di dalam kelompok soal ditukar biasa; di tepi kelompok, seluruh kelompok ikut pindah.
+      function geser(arah) {
+        var L = data.soal, ids = L.map(function (s) { return s.id; }), i = ids.indexOf(f.id), j = i + arah; if (i < 0 || j < 0 || j >= ids.length) return;
+        function blok(k) { var w = L[k].id_wacana, a = k, b = k; if (!w) return [k, k]; while (a > 0 && L[a - 1].id_wacana === w) a--; while (b < L.length - 1 && L[b + 1].id_wacana === w) b++; return [a, b]; }
+        var baru, grup = false;
+        if (L[i].id_wacana && L[j].id_wacana === L[i].id_wacana) { baru = ids.slice(); baru[i] = ids[j]; baru[j] = ids[i]; }
+        else {
+          var me = blok(i), nb = blok(j), A = ids.slice(me[0], me[1] + 1), B = ids.slice(nb[0], nb[1] + 1); grup = A.length > 1;
+          baru = arah < 0 ? ids.slice(0, nb[0]).concat(A, B, ids.slice(me[1] + 1)) : ids.slice(0, me[0]).concat(B, A, ids.slice(nb[1] + 1));
+        }
+        API.tulis('soal.urut', { id_ujian: idUjian, ids: baru }).then(function () { if (grup) UI.toast('Soal wacana dipindah bersama kelompoknya.', 'info', 2500); return muat(f.id); }, UI.galat);
+      }
       var n = Q('#naik'); if (n) n.onclick = function () { geser(-1); }; var tr = Q('#turun'); if (tr) tr.onclick = function () { geser(1); };
     }
     function unggahGambar(ta) {
@@ -170,12 +197,48 @@
       ambilDom();
       var p = { id_ujian: idUjian, tipe: f.tipe, pertanyaan: f.pertanyaan, bobot: f.bobot };
       if (f.id) p.id = f.id;
+      p.id_wacana = f.id_wacana || '';
       if (f.tipe === 'PG') { p.jumlah_opsi = f.jumlah_opsi; p.opsi = {}; for (var i = 0; i < f.jumlah_opsi; i++) p.opsi[HURUF[i]] = f.opsi[HURUF[i]]; p.kunci = f.kunci; } else p.kunci = f.pedoman;
       UI.tombol(btn, function () { return API.tulis('soal.simpan', p).then(function (r) { kotor = false; UI.toast('Soal disimpan.', 'ok'); return muat(r.id); }); }).catch(UI.galat);
     }
-    function pindah(i) {
-      function go() { sel = i; f = i >= 0 ? dariSoal(data.soal[i]) : kosongForm(); kotor = false; gambarDaftar(); gambarEditor(); }
+    function pindah(i, idW) {
+      function go() { sel = i; f = i >= 0 ? dariSoal(data.soal[i]) : kosongForm(idW); kotor = false; gambarDaftar(); gambarEditor(); }
       if (kotor) UI.konfirm('Perubahan belum disimpan', 'Pindah soal akan membuang perubahan yang belum disimpan.', 'Buang & pindah', true).then(function (y) { if (y) go(); }); else go();
+    }
+    // Drawer tambah/ubah wacana: teks + rumus/tabel/gambar, dengan pratinjau langsung.
+    function bukaWacana(w) {
+      var baru = !w, ro = terkunci;
+      var d = UI.drawer({ judul: baru ? 'Wacana Baru' : (ro ? 'Lihat Wacana' : 'Ubah Wacana'), lebar: true, isi:
+        '<div class="kolom">' + Form.field('wjudul', 'Nama wacana (hanya terlihat guru)', { nilai: w ? w.judul : '', pj: 100, ph: 'mis. Teks Pencemaran Laut', bantuan: 'Siswa tidak melihat nama ini; siswa melihat "Teks untuk soal nomor …".' }) +
+        '<div class="field"><label for="wisi">Isi wacana <span style="color:var(--primer)">*</span></label>' + toolbar() + '<textarea class="input" id="wisi" rows="12" placeholder="Tempel atau tulis teks bacaan di sini. Paragraf dipisah baris kosong. Rumus, tabel, dan gambar dapat dipakai.">' + E(w ? w.isi : '') + '</textarea></div>' +
+        '<div><b class="kecil">Pratinjau</b><div class="wacana-pv-isi wacana-pv-besar" id="wpv"></div></div>' + (w ? '<div class="kecil redup">' + E(labelWacana(w.id)) + '</div>' : '') + '</div>',
+        kaki: (!baru && !ro ? '<button class="btn btn-hantu" id="whapus" style="color:var(--bahaya)">' + ik('hapus', 16) + ' Hapus wacana</button><span class="kanan"></span>' : '') + '<button class="btn btn-abu" data-x2>' + (ro ? 'Tutup' : 'Batal') + '</button>' + (ro ? '' : '<button class="btn btn-primer" id="wsv">' + ik('cek', 16) + ' ' + (baru ? 'Simpan & pakai di soal ini' : 'Simpan wacana') + '</button>') });
+      var ta = Q('#wisi', d.el), pvw = Q('#wpv', d.el);
+      function prv() { pvw.innerHTML = ta.value.trim() ? EM.render(ta.value) : '<span class="redup">Pratinjau wacana tampil di sini.</span>'; EM.pasang(pvw); }
+      prv(); ta.oninput = debounce(prv, 200);
+      if (ro) QA('input,textarea,.toolbar button', d.el).forEach(function (x) { x.disabled = true; });
+      d.el.addEventListener('click', function (e) { var b = e.target.closest('[data-ins]'); if (!b || ro) return; var t = b.closest('.toolbar').nextElementSibling; if (b.getAttribute('data-ins') === 'g') unggahGambar(t); else sisip(t, b.getAttribute('data-ins')); });
+      Q('[data-x2]', d.el).onclick = d.tutup;
+      var sv = Q('#wsv', d.el); if (sv) sv.onclick = function () {
+        if (!ta.value.trim()) { UI.toast('Isi wacana tidak boleh kosong.', 'warn'); ta.focus(); return; }
+        UI.tombol(this, function () {
+          return API.tulis('wacana.simpan', { id: w ? w.id : '', id_ujian: idUjian, judul: Q('[name=wjudul]', d.el).value, isi: ta.value }).then(function (r) {
+            data.wacana = r.wacana; if (baru) { f.id_wacana = r.id; kotor = true; }
+            d.tutup(); gambarDaftar(); gambarEditor();
+            UI.toast(baru ? 'Wacana dibuat dan dipilih untuk soal ini. Jangan lupa simpan soal.' : 'Wacana disimpan.', 'ok', 4000);
+          });
+        }).catch(UI.galat);
+      };
+      var hp = Q('#whapus', d.el); if (hp) hp.onclick = function () {
+        var n = noWacana(w.id);
+        UI.konfirm('Hapus wacana "' + w.judul + '"?', n.length ? 'Soal nomor ' + E(Fmt.rentang(n)) + ' <b>tidak ikut terhapus</b>, hanya dilepas dari wacana ini sehingga tampil sebagai soal biasa.' : 'Wacana ini belum dipakai soal mana pun.', 'Hapus wacana', true).then(function (y) {
+          if (!y) return;
+          API.tulis('wacana.hapus', { id: w.id }).then(function (r) {
+            data.wacana = r.wacana; data.soal.forEach(function (s) { if (s.id_wacana === w.id) s.id_wacana = ''; }); if (f.id_wacana === w.id) f.id_wacana = '';
+            d.tutup(); gambarDaftar(); gambarEditor(); UI.toast('Wacana dihapus.' + (r.soal_dilepas ? ' ' + r.soal_dilepas + ' soal kini tanpa wacana.' : ''), 'ok');
+          }, UI.galat);
+        });
+      };
     }
     function kepalaUjian() {
       var u = data.ujian;
@@ -193,8 +256,9 @@
         Q('#kunci-info').innerHTML = terkunci ? UI.banner('info', 'Ujian ini sudah dikerjakan siswa, sehingga soal tidak dapat diubah lagi.') : '';
       });
     }
-    el.innerHTML = '<div class="hal-kepala" id="kep">' + UI.skel(1, 36) + '</div><div id="kunci-info"></div><div class="editor-grid"><div class="kartu"><div class="baris" style="justify-content:space-between;margin-bottom:10px"><b>Daftar soal</b></div><div class="no-soal" id="ns"></div><button class="btn btn-garis btn-blok" id="baru" style="margin-top:10px">' + ik('plus', 16) + ' Soal baru</button></div><div class="kartu" id="ed">' + UI.skel(5, 40) + '</div><div class="pratinjau" id="pv"></div></div>';
+    el.innerHTML = '<div class="hal-kepala" id="kep">' + UI.skel(1, 36) + '</div><div id="kunci-info"></div><div class="editor-grid"><div class="kartu"><div class="baris" style="justify-content:space-between;margin-bottom:10px"><b>Daftar soal</b></div><div class="no-soal" id="ns"></div><button class="btn btn-garis btn-blok" id="baru" style="margin-top:10px">' + ik('plus', 16) + ' Soal baru</button><div class="baris" style="justify-content:space-between;margin:18px 0 8px;border-top:1px solid var(--garis);padding-top:14px"><b>' + ik('buku', 15) + ' Wacana</b></div><div class="wacana-list" id="wl"></div><button class="btn btn-hantu btn-blok btn-sm" id="wbaru" style="margin-top:8px">' + ik('plus', 14) + ' Wacana baru</button></div><div class="kartu" id="ed">' + UI.skel(5, 40) + '</div><div class="pratinjau" id="pv"></div></div>';
     Q('#baru').onclick = function () { if (!terkunci) pindah(-1); else UI.toast('Soal tidak dapat ditambah karena ujian sudah dikerjakan.', 'warn'); };
+    Q('#wbaru').onclick = function () { if (terkunci) return UI.toast('Wacana tidak dapat ditambah karena ujian sudah dikerjakan.', 'warn'); if (f) ambilDom(); bukaWacana(null); };
     muat().catch(function (e) { if (ctx.hidup()) el.innerHTML = UI.banner('err', E(e.message)) + '<p style="margin-top:12px"><a class="btn btn-abu" href="#/bank-soal">Kembali</a></p>'; });
     window.onbeforeunload = function () { return kotor ? 'Perubahan belum disimpan.' : undefined; };
     var awal = ctx.id; setTimeout(function () { /* bersihkan saat pindah halaman */ }, 0);
@@ -222,12 +286,12 @@
         API.panggil('koreksi.buka', { id_nilai: id }, { tanpaUlang: true }).then(function (r) {
           if (!ctx.hidup()) return; var d = r.data;
           Q('#det').innerHTML = '<div class="kartu-judul"><div><h3>' + E(d.siswa) + '</h3><div class="kecil redup">' + E(d.kelas || '—') + ' • ' + E(d.judul) + '</div></div></div>' +
-            d.soal.map(function (s) { return '<div style="border:1px solid var(--garis);border-radius:14px;padding:14px;margin-bottom:14px" data-s="' + E(s.id) + '"><div class="baris" style="justify-content:space-between"><b>Esai ' + s.no + '</b><span class="pill p-abu">Maks ' + Fmt.angka(s.bobot) + ' poin</span></div><div class="em-soal" style="margin:8px 0"></div>' +
+            d.soal.map(function (s) { return '<div style="border:1px solid var(--garis);border-radius:14px;padding:14px;margin-bottom:14px" data-s="' + E(s.id) + '"><div class="baris" style="justify-content:space-between"><b>Esai ' + s.no + '</b><span class="pill p-abu">Maks ' + Fmt.angka(s.bobot) + ' poin</span></div>' + (s.wacana ? '<details class="wacana-lipat"><summary>' + ik('buku', 14) + ' Lihat wacana: ' + E(s.wacana.judul) + '</summary><div class="wacana-pv-isi em-wacana"></div></details>' : '') + '<div class="em-soal" style="margin:8px 0"></div>' +
               (s.pedoman ? '<div class="banner info">' + ik('info', 18) + '<div><b>Pedoman</b><br>' + E(s.pedoman) + '</div></div>' : '') +
               '<div class="kecil redup" style="margin-top:10px">Jawaban siswa</div><div style="white-space:pre-wrap;background:var(--latar);border-radius:10px;padding:12px;margin-top:4px">' + (s.jawaban ? E(s.jawaban) : '<i class="redup">Tidak dijawab</i>') + '</div>' +
               '<div class="form-grid" style="margin-top:12px">' + Form.field('skor_' + s.id, 'Skor (0–' + Fmt.angka(s.bobot) + ')', { tipe: 'number', nilai: s.skor == null ? '' : s.skor, min: 0, maks: s.bobot }) + Form.field('cat_' + s.id, 'Catatan (opsional)', { nilai: s.catatan, pj: 300 }) + '</div></div>'; }).join('') +
             '<div class="baris"><button class="btn btn-primer" id="sv">' + ik('cek', 16) + ' Simpan & berikutnya</button><button class="btn btn-hantu" id="lw">Lewati</button></div>';
-          d.soal.forEach(function (s) { var n = Q('[data-s="' + s.id + '"] .em-soal'); EM.isi(n, s.pertanyaan); });
+          d.soal.forEach(function (s) { var n = Q('[data-s="' + s.id + '"] .em-soal'); EM.isi(n, s.pertanyaan); if (s.wacana) EM.isi(Q('[data-s="' + s.id + '"] .em-wacana'), s.wacana.isi); });
           function berikut() { var i = items.map(function (x) { return x.id_nilai; }).indexOf(id); return items[i + 1] || items[i - 1] || null; }
           Q('#lw').onclick = function () { var n = berikut(); if (n) buka(n.id_nilai, items); else UI.toast('Tidak ada jawaban lain.', 'info'); };
           Q('#sv').onclick = function () {
